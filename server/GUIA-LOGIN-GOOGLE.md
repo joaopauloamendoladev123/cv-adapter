@@ -28,7 +28,7 @@ O ID da extensão no Chrome/Brave agora é fixo: `clipeplmbfcjmojhccbfmcdpggjjlc
 cd server
 npx supabase login
 npx supabase link --project-ref <ref>
-npx supabase db push
+npx supabase db push --remote
 npx supabase secrets set ADAPT_MODEL=claude-sonnet-5-5 IMPORT_MODEL=claude-haiku-5-5
 npx supabase secrets set ANTHROPIC_API_KEY=<sua chave>
 cd ..
