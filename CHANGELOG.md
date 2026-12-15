@@ -3,6 +3,9 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.12.4 — 15/12/2026
+- Pipe: permissão `contents: write` no job da extensão, para conseguir criar a Release (antes dava 403).
+
 ## 0.12.3 — 15/12/2026
 - Site público passa a ser servido pelo próprio repositório `cv-adapter` (GitHub Pages, pasta `site/`): https://joaopauloamendoladev123.github.io/cv-adapter/site/ — não precisa mais do repositório `cv-adapter-site`.
 
