@@ -43,7 +43,7 @@ export function renderCv(cv: CV, format: OutputFormat): string {
 h1{margin:0;font-size:20pt}h2{font-size:12pt;text-transform:uppercase;border-bottom:1px solid #999;margin-top:18px}
 h3{font-size:11pt;margin:8px 0 2px}.meta{color:#444;margin:0}ul{margin:4px 0 0 18px;padding:0}
 ${format === "europass" ? ".europass h2{color:#0e47cb;border-color:#0e47cb}.cefr td,.cefr th{padding:2px 12px;text-align:left}" : ""}
-@media print{body{margin:0}}</style></head>
+@page{size:A4;margin:0}@media print{body{margin:0;max-width:none;padding:14mm 16mm}}</style></head>
 <body class="${format}"><header><h1>${esc(b.name)}</h1>${b.headline ? `<p>${esc(b.headline)}</p>` : ""}<p class="meta">${contact}</p>
 ${format === "europass" && b.summary ? `<p>${esc(b.summary)}</p>` : ""}</header>
 ${order.join("\n")}</body></html>`;
