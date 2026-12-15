@@ -24,7 +24,8 @@ const deps: Deps = {
     return data.user?.id ?? null;
   },
   async getBalance(userId) {
-    const { data } = await admin.from("credits").select("balance, unlimited").eq("user_id", userId).maybeSingle();
+    const { data, error } = await admin.from("credits").select("balance, unlimited").eq("user_id", userId).maybeSingle();
+    if (error) throw new Error(`credits: ${error.message}`);
     return data?.unlimited ? -1 : data?.balance ?? 0;
   },
   consumeCredit: (u) => rpc<number>("consume_credit", { p_user: u }),

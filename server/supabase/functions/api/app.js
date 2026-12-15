@@ -1665,12 +1665,20 @@ var CORS = {
 var credit = (balance) => balance < 0 ? { balance: null, unlimited: true } : { balance, unlimited: false };
 var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS } });
 async function handle(req, deps) {
+  try {
+    return await route(req, deps);
+  } catch (e) {
+    console.error(e);
+    return json(500, { error: "server_error", message: `Erro no servidor: ${e.message ?? e}` });
+  }
+}
+async function route(req, deps) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+  const route2 = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Fa\xE7a login para continuar." });
-  if (route === "credits" && req.method === "GET") return json(200, credit(await deps.getBalance(userId)));
+  if (route2 === "credits" && req.method === "GET") return json(200, credit(await deps.getBalance(userId)));
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body;
   try {
@@ -1678,7 +1686,7 @@ async function handle(req, deps) {
   } catch {
     return json(400, { error: "bad_request", message: "JSON inv\xE1lido." });
   }
-  if (route === "import-cv") {
+  if (route2 === "import-cv") {
     const text = String(body?.text ?? "");
     if (text.length < 50 || text.length > LIMITS.importChars) return json(400, { error: "bad_request", message: "Texto do CV vazio ou grande demais." });
     try {
@@ -1693,7 +1701,7 @@ async function handle(req, deps) {
       return json(502, { error: "llm_failed", message: e.message });
     }
   }
-  if (route === "adapt") {
+  if (route2 === "adapt") {
     const cv = body?.cv;
     const job = body?.job;
     if (!cv?.basics?.name || !Array.isArray(cv.work) || !job?.description) return json(400, { error: "bad_request", message: "Envie cv e job." });

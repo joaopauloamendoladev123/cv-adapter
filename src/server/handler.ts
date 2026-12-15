@@ -35,6 +35,14 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS } });
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
+  try { return await route(req, deps); }
+  catch (e) {
+    console.error(e);
+    return json(500, { error: "server_error", message: `Erro no servidor: ${(e as Error).message ?? e}` });
+  }
+}
+
+async function route(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
 
