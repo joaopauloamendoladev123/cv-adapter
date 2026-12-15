@@ -1,4 +1,5 @@
 import { CLOUD_CONFIGURED, EDITION } from "../config";
+import { cloud } from "../core/cloud/api";
 import { currentSession, signIn, signOut } from "../core/cloud/auth";
 import { extractText } from "../core/import/extract";
 import { PROVIDERS } from "../core/llm/registry";
@@ -35,6 +36,32 @@ function refreshFields() {
 }
 providerSel.addEventListener("change", refreshFields);
 
+/** Conta em nuvem ativa (login feito e provedor "cloud")? */
+async function cloudActive(): Promise<boolean> {
+  return CLOUD_CONFIGURED && (await store.getSettings()).providerId === "cloud" && !!(await currentSession());
+}
+
+/** Sincroniza o CV com a conta: traz do servidor se não há CV local; envia se o servidor ainda não tem. */
+async function syncCv() {
+  if (!(await cloudActive())) return;
+  try {
+    const local = await store.getCv();
+    const { cv: remote } = await cloud.getCv();
+    if (!local && remote) {
+      await store.setCv(remote);
+      $<HTMLTextAreaElement>("cv").value = JSON.stringify(remote, null, 2);
+      showCv(remote);
+    } else if (local && !remote) await cloud.saveCv(local);
+  } catch (e) { console.warn("sync do CV falhou", e); }
+}
+
+/** Grava o CV no navegador e, com login, também na conta. */
+async function persistCv(cv: CV) {
+  await store.setCv(cv);
+  showCv(cv);
+  if (await cloudActive()) await cloud.saveCv(cv);
+}
+
 async function refreshAccount() {
   $("accountMsg").textContent = "";
   const s = await currentSession();
@@ -67,9 +94,16 @@ async function refreshAccount() {
 
 $("login").addEventListener("click", async () => {
   try { await signIn(); } catch (e) { $("accountMsg").textContent = `Erro no login: ${(e as Error).message}`; return; }
+  await refreshAccount();
+  syncCv();
+});
+$("logout").addEventListener("click", async () => {
+  await signOut();
+  await store.clearPersonal();
+  $<HTMLTextAreaElement>("cv").value = "";
+  showCv(undefined);
   refreshAccount();
 });
-$("logout").addEventListener("click", async () => { await signOut(); refreshAccount(); });
 
 const LANG: Record<string, string> = { pt: "Português", en: "Inglês", es: "Espanhol", de: "Alemão", fr: "Francês", it: "Italiano" };
 
@@ -134,7 +168,7 @@ async function saveAll(status: HTMLElement) {
     if (origin && !(await api.permissions.request({ origins: [origin] }))) {
       throw new Error(`Sem permissão para acessar ${origin}, a extensão não consegue chamar o provedor.`);
     }
-    if (cv) { await store.setCv(cv); showCv(cv); }
+    if (cv) await persistCv(cv);
     await store.setSettings({
       providerId,
       model: $<HTMLInputElement>("model").value.trim() || undefined,
@@ -166,8 +200,7 @@ async function importFile(file: File) {
     if (!r?.ok) throw new Error(r?.error ?? "Erro desconhecido");
     const cv = r.cv as CV;
     $<HTMLTextAreaElement>("cv").value = JSON.stringify(cv, null, 2);
-    await store.setCv(cv);
-    showCv(cv);
+    await persistCv(cv);
     status.className = "status ok";
     status.textContent =
       settings.providerId === "mock"
@@ -194,4 +227,4 @@ drop.addEventListener("drop", (e) => {
   if (f) importFile(f);
 });
 
-load();
+load().then(syncCv);

@@ -1,4 +1,5 @@
 import { CLOUD_CONFIGURED } from "../config";
+import { cloud } from "../core/cloud/api";
 import { currentSession } from "../core/cloud/auth";
 import { store } from "../core/storage/store";
 import type { AdaptationResult, JobPosting } from "../core/types";
@@ -63,15 +64,19 @@ function showCredits(r: { balance?: number | null; unlimited?: boolean }) {
 }
 
 async function checkSetup() {
-  const [cv, settings] = await Promise.all([store.getCv(), store.getSettings()]);
-  ready.cv = !!cv;
-  $("noCv").hidden = ready.cv;
+  let [cv, settings] = await Promise.all([store.getCv(), store.getSettings()]);
   if (settings.providerId === "cloud" && CLOUD_CONFIGURED) {
     const s = await currentSession();
     ready.login = !!s;
     $("noLogin").hidden = ready.login;
+    // Sem CV neste navegador: tenta o que está guardado na conta.
+    if (s && !cv) {
+      try { const r = await cloud.getCv(); if (r.cv) { cv = r.cv; await store.setCv(r.cv); } } catch { /* segue sem */ }
+    }
     if (s) api.runtime.sendMessage({ type: "credits" }).then((r: any) => r?.ok && showCredits(r)).catch(() => {});
   }
+  ready.cv = !!cv;
+  $("noCv").hidden = ready.cv;
   refreshAdaptButton();
 }
 

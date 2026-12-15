@@ -20,4 +20,6 @@ export const store = {
   setLastJob: (j: JobPosting) => set("lastJob", j),
   getLastResult: () => get<AdaptationResult>("lastResult"),
   setLastResult: (r: AdaptationResult) => set("lastResult", r),
+  /** Ao sair da conta: apaga do navegador o CV e as adaptações (continuam guardados na conta). */
+  clearPersonal: () => api.storage.local.remove(["cv", "lastResult", "lastJob"]),
 };

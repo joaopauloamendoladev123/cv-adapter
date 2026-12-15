@@ -7,6 +7,8 @@ export interface Deps {
   consumeCredit(userId: string): Promise<number>;
   refundCredit(userId: string): Promise<number>;
   registerImport(userId: string, dailyLimit: number): Promise<number>;
+  getCv(userId: string): Promise<any | null>;
+  saveCv(userId: string, cv: any): Promise<void>;
   logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage }): Promise<void>;
   adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
   importLlm(): LlmProvider;

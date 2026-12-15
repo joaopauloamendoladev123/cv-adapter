@@ -16,6 +16,9 @@ export interface Deps {
   consumeCredit(userId: string): Promise<number>;
   refundCredit(userId: string): Promise<number>;
   registerImport(userId: string, dailyLimit: number): Promise<number>;
+  /** CV mestre guardado na conta (null se não houver). */
+  getCv(userId: string): Promise<CV | null>;
+  saveCv(userId: string, cv: CV): Promise<void>;
   logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage }): Promise<void>;
   /** Cria o provedor de IA e devolve uma função para ler o uso da última chamada. */
   adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
@@ -51,10 +54,19 @@ async function route(req: Request, deps: Deps): Promise<Response> {
   if (!userId) return json(401, { error: "unauthorized", message: "Faça login para continuar." });
 
   if (route === "credits" && req.method === "GET") return json(200, credit(await deps.getBalance(userId)));
+  if (route === "cv" && req.method === "GET") return json(200, { cv: await deps.getCv(userId) });
 
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body: any;
   try { body = await req.json(); } catch { return json(400, { error: "bad_request", message: "JSON inválido." }); }
+
+  if (route === "cv") {
+    const cv = body?.cv as CV | undefined;
+    if (!cv?.basics?.name || !Array.isArray(cv.work)) return json(400, { error: "bad_request", message: "CV inválido." });
+    if (JSON.stringify(cv).length > LIMITS.cvBytes) return json(413, { error: "too_large", message: "CV grande demais." });
+    await deps.saveCv(userId, cv);
+    return json(200, { ok: true });
+  }
 
   if (route === "import-cv") {
     const text = String(body?.text ?? "");

@@ -4,7 +4,7 @@ import { MockProvider } from "../src/core/llm/providers/mock";
 import { SAMPLE_CV } from "../src/options/sample";
 
 function fakeDeps(start = 3, opts: { failLlm?: boolean } = {}) {
-  const state = { balance: start, logs: [] as any[], imports: 0 };
+  const state = { balance: start, logs: [] as any[], imports: 0, cv: undefined as any };
   const deps: Deps = {
     getUserId: async (t) => (t === "good" ? "u1" : null),
     getBalance: async () => state.balance,
@@ -12,6 +12,8 @@ function fakeDeps(start = 3, opts: { failLlm?: boolean } = {}) {
     refundCredit: async () => ++state.balance,
     registerImport: async (_u, lim) => { if (state.imports >= lim) throw new Error("import_limit"); return lim - ++state.imports; },
     logAdaptation: async (r) => void state.logs.push(r),
+    getCv: async () => state.cv ?? null,
+    saveCv: async (_u, cv) => void (state.cv = cv),
     adaptLlm: () => ({ llm: opts.failLlm ? { id: "x", complete: async () => "não é json" } : new MockProvider(), usage: () => ({ model: "mock" }) }),
     importLlm: () => new MockProvider(),
   };
@@ -22,6 +24,14 @@ const req = (path: string, body?: unknown, token = "good") =>
   new Request(`https://srv/functions/v1/api/${path}`, { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
 
 describe("servidor", () => {
+  it("guarda e devolve o CV da conta", async () => {
+    const { deps } = fakeDeps();
+    expect(await (await handle(req("cv"), deps)).json()).toEqual({ cv: null });
+    expect((await handle(req("cv", { cv: SAMPLE_CV }), deps)).status).toBe(200);
+    expect((await (await handle(req("cv"), deps)).json()).cv.basics.name).toBe(SAMPLE_CV.basics.name);
+    expect((await handle(req("cv", { cv: { basics: {} } }), deps)).status).toBe(400);
+  });
+
   it("admin (saldo -1) adapta sem limite e aparece como ilimitado", async () => {
     const { deps } = fakeDeps();
     deps.getBalance = async () => -1;

@@ -1400,7 +1400,7 @@ var init_node_browser2 = __esm({
 // src/core/ats/keywords.ts
 var STOPWORDS = new Set(
   // pt
-  "a o as os um uma uns umas de do da dos das em no na nos nas por para com sem sobre entre e ou que se como mais menos muito ser ter estar sua seu suas seus nosso nossa voce voc\xEA vaga vagas empresa time equipe experiencia experi\xEAncia conhecimento conhecimentos desejavel desej\xE1vel diferencial requisitos requisito atividades responsabilidades area \xE1rea trabalho ser\xE1 sera buscamos procuramos the a an and or of to in on for with without at by from as is are be will you your our we they their this that experience knowledge skills skill requirements requirement nice plus strong ability years year team work role job".split(/\s+/)
+  "a o as os um uma uns umas de do da dos das em no na nos nas por para pra com sem sobre entre e ou que se como mais menos muito muita muitos muitas ser ter estar sua seu suas seus nosso nossa nossos nossas voce voc\xEA voces voc\xEAs vaga vagas empresa empresas time times equipe equipes experiencia experi\xEAncia experiencias experi\xEAncias conhecimento conhecimentos desejavel desej\xE1vel desejaveis desej\xE1veis diferencial diferenciais requisitos requisito atividades responsabilidades area \xE1rea areas \xE1reas trabalho trabalhar ser\xE1 sera ser\xE3o buscamos procuramos temos tem t\xEAm fazer faz fazemos feito onde quando quem qual quais nao n\xE3o sim tambem tamb\xE9m ja j\xE1 ainda sempre nunca cada todo toda todos todas outro outra outros outras mesmo mesma isso isto disso disto nisso aquilo esse essa esses essas este esta estes estas aqui ali la l\xE1 meio forma parte pessoa pessoas gente n\xF3s nos eles elas ele ela seja sejam est\xE1 est\xE3o estamos somos s\xE3o foi era vai vamos pode podem diferentes diferente continua continuar novo nova novos novas grande grandes melhor melhores dia dias ano anos problema problemas oportunidade oportunidades beneficio benef\xEDcio beneficios benef\xEDcios missao miss\xE3o proposito prop\xF3sito diversidade inclusao inclus\xE3o cultura valores juntos junto mundo vida brasil pa\xEDs pais ambiente local horario hor\xE1rio contratacao contrata\xE7\xE3o modelo regime clt pj vale auxilio aux\xEDlio plano saude sa\xFAde sobre nossa voce candidato candidata bem bom boa \xF3timo otimo ideal apaixonado apaixonada desafio desafios impacto crescer crescimento the a an and or of to in on for with without at by from as is are be will you your our we they their this that these those it its us me my he she them who what where when which how why also not no yes can could should would must may experience knowledge skills skill requirements requirement nice plus strong ability years year team teams work role job company people person help make making do does done new great good best world life benefits mission culture diversity inclusion opportunity opportunities environment join apply applicants candidate candidates".split(/\s+/)
 );
 var SPECIAL_TERMS = ["c++", "c#", ".net", "node.js", "next.js", "vue.js", "react.js", "ci/cd", "power bi", "machine learning", "scrum master"];
 function normalize(text) {
@@ -1440,13 +1440,48 @@ function cvToText(cv) {
     ...cv.languages.map((l) => l.language)
   ].filter(Boolean).join("\n");
 }
-function scoreCv(cv, keywords) {
-  const haystack = ` ${tokenize(cvToText(cv)).join(" ")} `;
+var flat = (t) => ` ${normalize(t).replace(/[^a-z0-9+#./]+/g, " ").replace(/[./]+(?=\s|$)|(?<=\s|^)[./]+/g, " ").replace(/\s+/g, " ").trim()} `;
+var phrase = (t) => tokenize(t).filter((x) => !SPECIAL_TERMS.includes(x) || !t.includes(" ")).join(" ");
+function scoreWeighted(cv, keywords) {
+  const norm = flat(cvToText(cv));
+  const toks = ` ${tokenize(cvToText(cv)).join(" ")} `;
+  const has2 = (t) => {
+    const n = flat(t);
+    if (n.trim() && norm.includes(n)) return true;
+    const p = phrase(t);
+    return !!p && toks.includes(` ${p} `);
+  };
   const matched = [];
   const missing = [];
-  for (const kw of keywords) (haystack.includes(` ${kw} `) ? matched : missing).push(kw);
-  const score = keywords.length ? Math.round(matched.length / keywords.length * 100) : 0;
-  return { score, matched, missing };
+  let total = 0;
+  let got = 0;
+  for (const k of keywords) {
+    const w = k.kind === "soft" ? 0.5 : k.required ? 2 : 1;
+    total += w;
+    if ([k.term, ...k.aliases ?? []].some(has2)) {
+      got += w;
+      matched.push(k.term);
+    } else missing.push(k.term);
+  }
+  return { score: total ? Math.round(got / total * 100) : 0, matched, missing };
+}
+function sanitizeKeywords(raw) {
+  if (!Array.isArray(raw)) return void 0;
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const k of raw) {
+    const term = typeof k === "string" ? k : typeof k?.term === "string" ? k.term : "";
+    const key = normalize(term.trim());
+    if (!key || key.length > 60 || seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      term: term.trim(),
+      aliases: Array.isArray(k?.aliases) ? k.aliases.filter((a) => typeof a === "string" && a.trim()).slice(0, 6) : void 0,
+      required: k?.required === true,
+      kind: typeof k?.kind === "string" ? k.kind : void 0
+    });
+  }
+  return out.length >= 3 ? out.slice(0, 30) : void 0;
 }
 
 // src/core/formats/region.ts
@@ -1551,19 +1586,37 @@ function detectLanguage(text) {
 }
 
 // src/core/adapt.ts
-var SYSTEM_PROMPT = `Voc\xEA \xE9 um especialista em recrutamento e sistemas ATS.
-Reescreva o CV recebido para maximizar a ader\xEAncia \xE0 vaga, seguindo estas regras:
-1. NUNCA invente empregos, cargos, datas, diplomas, certifica\xE7\xF5es ou compet\xEAncias que o CV n\xE3o sustente.
-   Voc\xEA pode reformular, reordenar, priorizar e usar a terminologia exata da vaga para experi\xEAncias reais.
-2. Use as palavras-chave da vaga de forma literal quando houver correspond\xEAncia real (ATS faz busca exata).
-3. Escreva todo o conte\xFAdo no idioma de destino indicado (traduza se necess\xE1rio), mantendo nomes pr\xF3prios.
-4. Bullets curtos, verbos de a\xE7\xE3o, resultados quantificados quando o CV original tiver os n\xFAmeros.
-5. Responda apenas com JSON: {"cv": <CV no mesmo schema>, "notes": [<observa\xE7\xF5es para o candidato>]}.
-   Nas notes, liste as palavras-chave da vaga que o candidato n\xE3o comprova, para ele decidir.`;
+var SYSTEM_PROMPT = `Voc\xEA \xE9 um especialista em recrutamento e em sistemas ATS (Gupy, Workday, Greenhouse, Lever etc.).
+Sua tarefa tem duas partes.
+
+PARTE 1 \u2014 Palavras-chave da vaga (olhe s\xF3 a VAGA, n\xE3o o CV):
+Liste de 10 a 25 termos que um filtro ATS usaria para ranquear candidatos: linguagens, frameworks, ferramentas,
+plataformas, bancos de dados, metodologias, certifica\xE7\xF5es, forma\xE7\xE3o exigida, t\xEDtulo do cargo e senioridade,
+dom\xEDnio de neg\xF3cio e compet\xEAncias comportamentais pedidas explicitamente.
+Ignore palavras gen\xE9ricas, nome da empresa, benef\xEDcios, textos institucionais (miss\xE3o, diversidade, cultura) e verbos comuns.
+Escreva cada termo como aparece na vaga, no idioma de destino. required=true para requisito obrigat\xF3rio,
+false para desej\xE1vel. Em aliases, varia\xE7\xF5es aceitas (siglas, grafias: "JS", "Javascript"; "CI/CD", "integra\xE7\xE3o cont\xEDnua").
+kind: "hard" (t\xE9cnica), "tool" (ferramenta/plataforma), "cert", "domain", "title" ou "soft".
+
+PARTE 2 \u2014 Reescreva o CV para maximizar a ader\xEAncia a esses termos:
+1. NUNCA invente empregos, cargos, datas, diplomas, certifica\xE7\xF5es, n\xFAmeros ou compet\xEAncias que o CV n\xE3o sustente.
+   Mantenha o nome de cada cargo como no original (s\xF3 traduza, se o idioma mudar).
+   NUNCA remova tecnologias, ferramentas ou pr\xE1ticas que j\xE1 est\xE3o no CV (ex.: CI/CD, Jenkins); pode reagrup\xE1-las.
+2. Para cada termo que o CV comprova (direta ou claramente equivalente \u2014 ex.: o CV diz "testes unit\xE1rios com Jest" e a vaga
+   pede "testes automatizados"), use o termo EXATO da vaga: no resumo, nas compet\xEAncias e no bullet da experi\xEAncia correspondente.
+   ATS faz busca literal, ent\xE3o sin\xF4nimos n\xE3o contam.
+3. Crie ou ajuste um grupo de compet\xEAncias com os termos exatos da vaga que o candidato possui.
+4. O headline pode usar o t\xEDtulo da vaga apenas se for compat\xEDvel com a experi\xEAncia real.
+5. Escreva todo o conte\xFAdo no idioma de destino (traduza se necess\xE1rio), mantendo nomes pr\xF3prios.
+   Em portugu\xEAs, use a variante do pa\xEDs da vaga (Brasil ou Portugal) de forma consistente.
+6. Bullets curtos, verbos de a\xE7\xE3o, resultados quantificados apenas com n\xFAmeros que j\xE1 est\xE3o no CV.
+7. Responda apenas com JSON, sem texto antes ou depois:
+   {"keywords": [{"term": "...", "aliases": ["..."], "required": true, "kind": "hard"}],
+    "cv": <CV no mesmo schema>, "notes": [<observa\xE7\xF5es para o candidato>]}
+   Nas notes, diga quais requisitos obrigat\xF3rios o candidato n\xE3o comprova, para ele decidir se tem e quer acrescentar.`;
+var fallbackKeywords = (job) => extractKeywords(`${job.title}
+${job.description}`, 20).map((term) => ({ term }));
 async function adaptCv(cv, job, llm) {
-  const keywords = extractKeywords(`${job.title}
-${job.description}`);
-  const before = scoreCv(cv, keywords);
   const targetLanguage = job.language ?? detectLanguage(job.description);
   const format = chooseFormat(job);
   const raw = await llm.complete({
@@ -1572,15 +1625,25 @@ ${job.description}`);
       targetLanguage,
       outputFormat: format,
       job: { title: job.title, company: job.company, location: job.location, description: job.description },
-      keywords,
-      missingKeywords: before.missing,
       cv
     }),
     maxTokens: 8e3
   });
   const parsed = JSON.parse(raw);
   const adapted = { ...parsed.cv, language: targetLanguage };
-  return { cv: adapted, format, before, after: scoreCv(adapted, keywords), notes: parsed.notes ?? [] };
+  const keywords = sanitizeKeywords(parsed.keywords) ?? fallbackKeywords(job);
+  const before = scoreWeighted(cv, keywords);
+  const lost = before.matched.filter((t) => !scoreWeighted(adapted, keywords.filter((k) => k.term === t)).matched.length);
+  if (lost.length) restoreTerms(adapted, lost, targetLanguage);
+  return { cv: adapted, format, before, after: scoreWeighted(adapted, keywords), notes: parsed.notes ?? [] };
+}
+var EXTRA_GROUP = { pt: "Outras compet\xEAncias", en: "Additional skills", es: "Otras competencias", de: "Weitere Kenntnisse", fr: "Autres comp\xE9tences", it: "Altre competenze" };
+function restoreTerms(cv, terms, lang) {
+  cv.skills ??= [];
+  const name = EXTRA_GROUP[lang] ?? EXTRA_GROUP.en;
+  let group = cv.skills.find((g) => g.name === name);
+  if (!group) cv.skills.push(group = { name, keywords: [] });
+  for (const t of terms) if (!group.keywords.includes(t)) group.keywords.push(t);
 }
 
 // src/core/llm/json.ts
@@ -1679,12 +1742,20 @@ async function route(req, deps) {
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Fa\xE7a login para continuar." });
   if (route2 === "credits" && req.method === "GET") return json(200, credit(await deps.getBalance(userId)));
+  if (route2 === "cv" && req.method === "GET") return json(200, { cv: await deps.getCv(userId) });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body;
   try {
     body = await req.json();
   } catch {
     return json(400, { error: "bad_request", message: "JSON inv\xE1lido." });
+  }
+  if (route2 === "cv") {
+    const cv = body?.cv;
+    if (!cv?.basics?.name || !Array.isArray(cv.work)) return json(400, { error: "bad_request", message: "CV inv\xE1lido." });
+    if (JSON.stringify(cv).length > LIMITS.cvBytes) return json(413, { error: "too_large", message: "CV grande demais." });
+    await deps.saveCv(userId, cv);
+    return json(200, { ok: true });
   }
   if (route2 === "import-cv") {
     const text = String(body?.text ?? "");

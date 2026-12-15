@@ -1,4 +1,4 @@
-// Supabase Edge Function "api": rotas GET /credits, POST /adapt e POST /import-cv.
+// Supabase Edge Function "api": rotas GET /credits, GET|POST /cv, POST /adapt e POST /import-cv.
 // Segredos (supabase secrets set ...): ANTHROPIC_API_KEY, ADAPT_MODEL (padrão claude-sonnet-5-5),
 // IMPORT_MODEL (padrão claude-haiku-5-5). SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já vêm do ambiente.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -31,6 +31,15 @@ const deps: Deps = {
   consumeCredit: (u) => rpc<number>("consume_credit", { p_user: u }),
   refundCredit: (u) => rpc<number>("refund_credit", { p_user: u }),
   registerImport: (u, limit) => rpc<number>("register_cv_import", { p_user: u, p_daily_limit: limit }),
+  async getCv(userId) {
+    const { data, error } = await admin.from("cv_profiles").select("cv").eq("user_id", userId).maybeSingle();
+    if (error) throw new Error(`cv: ${error.message}`);
+    return data?.cv ?? null;
+  },
+  async saveCv(userId, cv) {
+    const { error } = await admin.from("cv_profiles").upsert({ user_id: userId, cv, updated_at: new Date().toISOString() });
+    if (error) throw new Error(`cv: ${error.message}`);
+  },
   async logAdaptation({ userId, jobUrl, status, usage }) {
     await admin.from("adaptations").insert({
       user_id: userId, job_url: jobUrl, status,
