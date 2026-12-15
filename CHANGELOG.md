@@ -3,6 +3,9 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.12.3 — 15/12/2026
+- Site público passa a ser servido pelo próprio repositório `cv-adapter` (GitHub Pages, pasta `site/`): https://joaopauloamendoladev123.github.io/cv-adapter/site/ — não precisa mais do repositório `cv-adapter-site`.
+
 ## 0.12.2 — 15/12/2026
 - Páginas "sobre", "privacidade" e "pagamento recebido" passam para um site estático (pasta `site/`, GitHub Pages), porque o Supabase mostra HTML como texto puro. Os endereços antigos no Supabase redirecionam para o site.
 - O retorno do Mercado Pago agora abre a página do site.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CV Adapter ATS",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "description": "Adapta seu CV aos requisitos da vaga, traduz e converte para o padrão regional (ex.: Europass).",
   "permissions": [
     "storage",
