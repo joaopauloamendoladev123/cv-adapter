@@ -14,4 +14,15 @@ npm run build     # gera dist/chrome e dist/firefox
 **Firefox:** `about:debugging#/runtime/this-firefox` → *Carregar extensão temporária* → `dist/firefox/manifest.json`.
 
 Depois abra as opções da extensão, cole/salve seu CV (vem um exemplo preenchido), abra uma vaga e clique no ícone.
-Por enquanto o provedor de LLM é um **mock** (não usa IA real); ele só serve para testar o fluxo de ponta a ponta.
+## Provedores de IA
+
+Escolha nas opções da extensão. Ao salvar, o navegador pede permissão para acessar o servidor do provedor.
+
+| Provedor | O que precisa |
+|---|---|
+| **Claude (Anthropic)** | Chave de API criada no Console da Anthropic (platform.claude.com). Modelo padrão: `claude-opus-5-5`. Usa recuo automático para outro modelo se uma resposta for recusada. |
+| **OpenAI** | Chave de API (platform.openai.com) e o nome do modelo. |
+| **Ollama** (local, gratuito) | Ollama instalado, um modelo baixado (`ollama pull <modelo>`) e o servidor iniciado aceitando a extensão: `OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*" ollama serve`. |
+| **Mock** | Nada. Não usa IA; só serve para testar o fluxo. |
+
+A chave fica apenas no `storage.local` do navegador e só é usada pelo background da extensão.

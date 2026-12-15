@@ -25,7 +25,7 @@ Popup ──┘
 | `src/content/` | Extratores por site. JSON-LD `schema.org/JobPosting` primeiro (mais estável), depois `__NEXT_DATA__` (Gupy) e seletores DOM com alternativas (LinkedIn). |
 | `src/core/types.ts` | Modelo canônico: `CV` (baseado no JSON Resume), `JobPosting`, `AtsReport`. |
 | `src/core/ats/` | Score ATS determinístico: tokenização com termos especiais (`node.js`, `c#`, `ci/cd`), stopwords pt/en, cobertura de palavras-chave. Serve como métrica objetiva e para guiar o LLM com os termos ausentes. |
-| `src/core/llm/` | Interface `LlmProvider` + registro. Hoje só existe o `mock`; o provedor real depende da escolha do usuário. |
+| `src/core/llm/` | Interface `LlmProvider` + registro com quatro provedores escolhidos pelo usuário: Claude (SDK oficial `@anthropic-ai/sdk`, streaming, `fallbacks: "default"`), OpenAI (Chat Completions em modo JSON), Ollama (local) e mock. Permissão de rede de cada um é opcional e pedida ao salvar. |
 | `src/core/translate/` | Detecção de idioma da vaga. A tradução em si é feita pelo LLM na mesma chamada da adaptação (mantém a terminologia ATS no idioma de destino). |
 | `src/core/formats/` | `region.ts` decide o formato (UE/EEE/Suíça → Europass; demais → ATS padrão). `render.ts` gera HTML de coluna única, sem tabelas/ícones (amigável a ATS); no Europass, ordem de seções e idiomas em escala CEFR. |
 | `src/core/storage/` | `storage.local`: CV mestre, configurações do provedor, última vaga e último resultado. Nada é enviado a servidor próprio. |
@@ -40,8 +40,7 @@ Popup ──┘
 
 ## Próximas etapas
 
-1. Escolher o provedor de LLM e implementar `src/core/llm/providers/<provedor>.ts` (pendente de decisão do usuário).
-2. Validar seletores em páginas reais do LinkedIn e da Gupy (e testes com HTML salvo dessas páginas).
-3. Importar CV de PDF/DOCX para o modelo canônico (via LLM ou pdf.js).
-4. Exportação Europass oficial (XML/JSON do Europass) além do HTML/PDF.
-5. Editor do CV adaptado antes de exportar e histórico por vaga.
+1. Validar seletores em páginas reais do LinkedIn e da Gupy (e testes com HTML salvo dessas páginas).
+2. Importar CV de PDF/DOCX para o modelo canônico (via LLM ou pdf.js).
+3. Exportação Europass oficial (XML/JSON do Europass) além do HTML/PDF.
+4. Editor do CV adaptado antes de exportar e histórico por vaga.
