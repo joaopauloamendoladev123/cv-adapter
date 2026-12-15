@@ -1,3 +1,4 @@
+declare const process: { env: Record<string, string | undefined> };
 // Ponte entre o runner de avaliação (.mjs) e o código real da extensão (TypeScript).
 // Compilado por `npm run eval:build` para eval/.build/app.mjs.
 import Anthropic from "@anthropic-ai/sdk";
@@ -27,7 +28,15 @@ export async function runAdaptation(cv: CV, job: JobPosting, model: string) {
 }
 
 const norm = (s = "") => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const numbers = (s: string) => new Set((s.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(",", ".")));
+/** Números do texto, normalizados: ignora níveis CEFR (B1, C1), trata "300 mil"/"300k" = 300000 e remove separador de milhar. */
+const numbers = (s: string) => {
+  const t = s
+    .replace(/\b[ABC][12]\b/g, " ")
+    .replace(/(\d+(?:[.,]\d+)?)\s*(?:mil|k|thousand|mille|tausend)\b/gi, (_, n) => String(Math.round(parseFloat(n.replace(",", ".")) * 1000)));
+  return new Set((t.match(/\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+(?:[.,]\d+)?/g) ?? []).map((n) =>
+    /^\d{1,3}(?:[.,]\d{3})+$/.test(n) ? n.replace(/[.,]/g, "") : n.replace(",", "."),
+  ));
+};
 
 /** Checagens determinísticas de que os fatos do CV original foram preservados. */
 export function factChecks(original: CV, adapted: CV) {
