@@ -22,4 +22,4 @@
 | `fullstack-gupy` | Desenvolvedor(a) Full Stack (EduTech) | Remoto | português | ATS padrão |
 | `data-eng-de` | Data Engineer (AutoData GmbH) | Berlin, Germany | inglês | Europass |
 
-O texto completo está em `eval/data/cvs.json` e `eval/data/jobs.json`. As vagas são fictícias, escritas no estilo de anúncios reais; podemos trocar por anúncios reais que você escolher.
+O texto completo está em [CASOS-completo.md](CASOS-completo.md). As vagas são fictícias, escritas no estilo de anúncios reais; podemos trocar por anúncios reais que você escolher.
