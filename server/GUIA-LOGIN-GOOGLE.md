@@ -34,7 +34,7 @@ npx supabase secrets set ANTHROPIC_API_KEY=<sua chave>
 cd ..
 npm run server:build
 cd server
-npx supabase functions deploy api
+npx supabase functions deploy api --use-api
 cd ..
 ```
 Use uma chave da Anthropic **só para o servidor** (crie uma nova no Console, separada da que usou na avaliação).

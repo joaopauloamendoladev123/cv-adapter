@@ -21,7 +21,7 @@ Passo a passo detalhado para Windows: [GUIA-LOGIN-GOOGLE.md](GUIA-LOGIN-GOOGLE.m
 4. Banco: `supabase db push`.
 5. Segredos: `supabase secrets set ANTHROPIC_API_KEY=... ADAPT_MODEL=claude-sonnet-5-5 IMPORT_MODEL=claude-haiku-5-5`
    (troque `ADAPT_MODEL` para `claude-haiku-5-5` se a avaliação aprovar).
-6. Função: `npm run server:build` (na raiz) e `supabase functions deploy api` (em `server/`).
+6. Função: `npm run server:build` (na raiz) e `supabase functions deploy api --use-api` (em `server/`).
 7. Extensão publicada: `SUPABASE_URL=https://<ref>.supabase.co SUPABASE_ANON_KEY=<anon key> EDITION=cloud npm run build`.
 
 ## Regras de cobrança
