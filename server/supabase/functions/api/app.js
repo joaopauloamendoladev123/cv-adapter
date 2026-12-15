@@ -1724,7 +1724,7 @@ async function structureCv(text, llm) {
 var jobRef = (j) => ({ source: j.source, url: j.url, title: j.title, company: j.company, location: j.location });
 
 // src/version.ts
-var APP_VERSION = "0.12.0";
+var APP_VERSION = "0.12.1";
 
 // src/core/packs.ts
 var PACKS = [
@@ -1823,6 +1823,9 @@ async function route(req, deps) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const route2 = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   if (route2 === "mp-webhook") return mpWebhook(req, deps);
+  if (route2 === "sobre" || route2 === "about") {
+    return new Response(ABOUT_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
+  }
   if (route2 === "privacidade" || route2 === "privacy") {
     return new Response(PRIVACY_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
   }
@@ -2004,6 +2007,27 @@ h1{font-size:26px;margin-top:0}h2{font-size:18px;margin-top:28px}li{margin:4px 0
 <p>A comunica\xE7\xE3o \xE9 sempre criptografada (HTTPS). As chaves de acesso \xE0 IA e ao pagamento ficam s\xF3 no servidor, nunca na extens\xE3o. Cada pessoa s\xF3 acessa os pr\xF3prios dados.</p>
 <h2>7. Mudan\xE7as</h2>
 <p>Se esta pol\xEDtica mudar, a data no topo ser\xE1 atualizada e mudan\xE7as importantes ser\xE3o avisadas na extens\xE3o.</p>
+</main></body></html>`;
+var ABOUT_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CV Adapter ATS \xB7 Seu CV sob medida para cada vaga</title>
+<style>body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#f6f7fb;margin:0}
+header{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:56px 24px;text-align:center}
+header h1{font-size:40px;margin:0 0 10px}header p{font-size:20px;margin:0;opacity:.92}
+main{max-width:760px;margin:-28px auto 40px;background:#fff;padding:32px 44px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+h2{font-size:20px;margin-top:28px}li{margin:4px 0}a{color:#4f46e5}.muted{color:#64748b;font-size:14px}</style></head><body>
+<header><h1>CV Adapter ATS</h1><p>Seu CV sob medida para cada vaga do LinkedIn e da Gupy</p></header><main>
+<p>O CV Adapter ATS \xE9 uma extens\xE3o para Chrome e Brave que reescreve o seu curr\xEDculo para cada vaga, usando os termos que os sistemas de recrutamento (ATS) procuram. Ela nunca inventa experi\xEAncia: s\xF3 reorganiza e reescreve o que voc\xEA j\xE1 tem.</p>
+<h2>Como funciona</h2>
+<ol><li>Instale a extens\xE3o e entre com sua conta Google.</li><li>Envie seu CV em PDF ou DOCX uma \xFAnica vez.</li><li>Abra uma vaga no LinkedIn ou na Gupy e clique na extens\xE3o.</li><li>Receba o CV adaptado, a pontua\xE7\xE3o ATS antes e depois, e baixe em PDF.</li></ol>
+<h2>Pre\xE7o</h2>
+<p>3 adapta\xE7\xF5es gr\xE1tis ao criar a conta. Depois, pacotes avulsos pagos por Pix ou cart\xE3o no Mercado Pago: 10 adapta\xE7\xF5es por R$ 12,90 ou 30 por R$ 34,90. Sem assinatura. Se uma adapta\xE7\xE3o der erro, o cr\xE9dito volta.</p>
+<h2>Perguntas frequentes</h2>
+<p><strong>Preciso fazer login no LinkedIn pela extens\xE3o?</strong> N\xE3o. A extens\xE3o s\xF3 l\xEA o texto da vaga que voc\xEA j\xE1 est\xE1 vendo.</p>
+<p><strong>Meus dados ficam guardados?</strong> Seu CV e seus CVs adaptados ficam na sua conta para voc\xEA n\xE3o precisar enviar de novo. Voc\xEA pode apagar tudo nas op\xE7\xF5es da extens\xE3o. Veja a <a href="privacidade">pol\xEDtica de privacidade</a>.</p>
+<p><strong>Comprei e os cr\xE9ditos n\xE3o apareceram.</strong> Assim que o Mercado Pago aprova o pagamento, os cr\xE9ditos entram. Nas op\xE7\xF5es da extens\xE3o, clique em "Atualizar saldo". Pix e cart\xE3o costumam aprovar em segundos.</p>
+<h2>Suporte</h2>
+<p>Fale com a gente pelo e-mail de contato mostrado na p\xE1gina da extens\xE3o na Chrome Web Store.</p>
+<p class="muted"><a href="privacidade">Pol\xEDtica de privacidade</a></p>
 </main></body></html>`;
 
 // node_modules/@anthropic-ai/sdk/client.mjs

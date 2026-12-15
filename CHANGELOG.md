@@ -3,6 +3,9 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.12.1 — 15/12/2026
+- Página pública "sobre" (`/functions/v1/api/sobre`) com explicação, preços, perguntas frequentes e suporte. Serve como página inicial no Google (login) e na Chrome Web Store.
+
 ## 0.12.0 — 15/12/2026
 - Preparação para a Chrome Web Store: pacote próprio para a loja (`cv-adapter-chrome-loja-vX.Y.Z.zip`, sem o campo "key"), textos, justificativas e imagens em `store/`, guia em `store/GUIA-CHROME-WEB-STORE.md`.
 - Pipe envia e publica cada tag na loja automaticamente, quando as credenciais da loja estiverem configuradas.

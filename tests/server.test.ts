@@ -38,6 +38,7 @@ describe("servidor", () => {
     const p = await handle(new Request("https://srv/functions/v1/api/privacidade"), deps);
     expect(p.status).toBe(200);
     expect(await p.text()).toContain("Política de Privacidade");
+    expect(await (await handle(new Request("https://srv/functions/v1/api/sobre"), deps)).text()).toContain("Como funciona");
     await handle(req("cv", { cv: SAMPLE_CV }), deps);
     await handle(req("adapt", { cv: SAMPLE_CV, job }), deps);
     expect((await handle(req("delete-data", {}), deps)).status).toBe(200);

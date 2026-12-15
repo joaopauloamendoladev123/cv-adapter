@@ -71,6 +71,9 @@ async function route(req: Request, deps: Deps): Promise<Response> {
 
   // Rotas públicas do Mercado Pago (sem login): webhook assinado e página de retorno.
   if (route === "mp-webhook") return mpWebhook(req, deps);
+  if (route === "sobre" || route === "about") {
+    return new Response(ABOUT_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
+  }
   if (route === "privacidade" || route === "privacy") {
     return new Response(PRIVACY_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
   }
@@ -252,4 +255,26 @@ h1{font-size:26px;margin-top:0}h2{font-size:18px;margin-top:28px}li{margin:4px 0
 <p>A comunicação é sempre criptografada (HTTPS). As chaves de acesso à IA e ao pagamento ficam só no servidor, nunca na extensão. Cada pessoa só acessa os próprios dados.</p>
 <h2>7. Mudanças</h2>
 <p>Se esta política mudar, a data no topo será atualizada e mudanças importantes serão avisadas na extensão.</p>
+</main></body></html>`;
+
+const ABOUT_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CV Adapter ATS · Seu CV sob medida para cada vaga</title>
+<style>body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#f6f7fb;margin:0}
+header{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:56px 24px;text-align:center}
+header h1{font-size:40px;margin:0 0 10px}header p{font-size:20px;margin:0;opacity:.92}
+main{max-width:760px;margin:-28px auto 40px;background:#fff;padding:32px 44px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+h2{font-size:20px;margin-top:28px}li{margin:4px 0}a{color:#4f46e5}.muted{color:#64748b;font-size:14px}</style></head><body>
+<header><h1>CV Adapter ATS</h1><p>Seu CV sob medida para cada vaga do LinkedIn e da Gupy</p></header><main>
+<p>O CV Adapter ATS é uma extensão para Chrome e Brave que reescreve o seu currículo para cada vaga, usando os termos que os sistemas de recrutamento (ATS) procuram. Ela nunca inventa experiência: só reorganiza e reescreve o que você já tem.</p>
+<h2>Como funciona</h2>
+<ol><li>Instale a extensão e entre com sua conta Google.</li><li>Envie seu CV em PDF ou DOCX uma única vez.</li><li>Abra uma vaga no LinkedIn ou na Gupy e clique na extensão.</li><li>Receba o CV adaptado, a pontuação ATS antes e depois, e baixe em PDF.</li></ol>
+<h2>Preço</h2>
+<p>3 adaptações grátis ao criar a conta. Depois, pacotes avulsos pagos por Pix ou cartão no Mercado Pago: 10 adaptações por R$ 12,90 ou 30 por R$ 34,90. Sem assinatura. Se uma adaptação der erro, o crédito volta.</p>
+<h2>Perguntas frequentes</h2>
+<p><strong>Preciso fazer login no LinkedIn pela extensão?</strong> Não. A extensão só lê o texto da vaga que você já está vendo.</p>
+<p><strong>Meus dados ficam guardados?</strong> Seu CV e seus CVs adaptados ficam na sua conta para você não precisar enviar de novo. Você pode apagar tudo nas opções da extensão. Veja a <a href="privacidade">política de privacidade</a>.</p>
+<p><strong>Comprei e os créditos não apareceram.</strong> Assim que o Mercado Pago aprova o pagamento, os créditos entram. Nas opções da extensão, clique em "Atualizar saldo". Pix e cartão costumam aprovar em segundos.</p>
+<h2>Suporte</h2>
+<p>Fale com a gente pelo e-mail de contato mostrado na página da extensão na Chrome Web Store.</p>
+<p class="muted"><a href="privacidade">Política de privacidade</a></p>
 </main></body></html>`;
