@@ -1,10 +1,9 @@
-import { CLOUD_CONFIGURED } from "../config";
+import { CLOUD_CONFIGURED, EDITION } from "../config";
 import { currentSession, signIn, signOut } from "../core/cloud/auth";
 import { extractText } from "../core/import/extract";
 import { PROVIDERS } from "../core/llm/registry";
 import { store } from "../core/storage/store";
 import type { CV } from "../core/types";
-import { SAMPLE_CV } from "./sample";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -22,11 +21,14 @@ for (const p of PROVIDERS) providerSel.append(new Option(p.label, p.id));
 
 function refreshFields() {
   const info = PROVIDERS.find((p) => p.id === providerSel.value)!;
+  $("providerCard").hidden = EDITION === "cloud";
   $("keyRow").hidden = !info.needsKey;
   $("urlRow").hidden = info.id !== "ollama";
   $("modelRow").hidden = info.id === "cloud" || info.id === "mock";
-  $("cloudBox").hidden = info.id !== "cloud";
-  if (info.id === "cloud") refreshAccount();
+  const showAccount = CLOUD_CONFIGURED && info.id === "cloud";
+  $("accountCard").hidden = !showAccount;
+  $("cvStepN").textContent = showAccount ? "2" : "1";
+  if (showAccount) refreshAccount(); else $("accountChip").hidden = true;
   $<HTMLInputElement>("model").placeholder = info.defaultModel ?? (info.id === "mock" ? "não se aplica" : "obrigatório");
   $<HTMLInputElement>("baseUrl").placeholder = info.defaultBaseUrl ?? "";
   $("hint").textContent = HINTS[info.id] ?? "";
@@ -34,26 +36,77 @@ function refreshFields() {
 providerSel.addEventListener("change", refreshFields);
 
 async function refreshAccount() {
-  const box = $("account");
-  if (!CLOUD_CONFIGURED) return void (box.textContent = "Serviço em nuvem ainda não configurado nesta versão.");
-  $("redirectUrl").textContent = api.identity?.getRedirectURL?.() ?? "(indisponível neste navegador)";
+  $("accountMsg").textContent = "";
   const s = await currentSession();
-  $("login").hidden = !!s;
-  $("logout").hidden = !s;
-  if (!s) return void (box.textContent = "Você não está conectado.");
-  box.textContent = `Conectado como ${s.email ?? "usuário"}. Consultando créditos…`;
+  $("loggedOut").hidden = !!s;
+  $("loggedIn").hidden = !s;
+  $("accountChip").hidden = !s;
+  if (!s) return;
+  const email = s.email ?? "";
+  $("avatar").textContent = email.slice(0, 1) || "?";
+  $("chipEmail").textContent = email;
+  $("chipCredits").textContent = "…";
   const r: any = await api.runtime.sendMessage({ type: "credits" });
-  box.textContent = `Conectado como ${s.email ?? "usuário"}. ${r?.ok ? (r.unlimited ? "Conta admin: uso ilimitado." : `Créditos: ${r.balance}`) : r?.error ?? ""}`;
+  if (!r?.ok) {
+    $("balanceNum").textContent = "–";
+    $("chipCredits").hidden = true;
+    $("accountMsg").textContent = `Não consegui consultar seus créditos: ${r?.error ?? "erro desconhecido"}`;
+    return;
+  }
+  $("chipCredits").hidden = false;
+  if (r.unlimited) {
+    $("balanceNum").textContent = "Ilimitadas";
+    $("chipCredits").textContent = "Ilimitado";
+    $("balanceNote").textContent = "Conta de administrador.";
+  } else {
+    $("balanceNum").textContent = String(r.balance);
+    $("chipCredits").textContent = `${r.balance} ${r.balance === 1 ? "crédito" : "créditos"}`;
+    $("balanceNote").textContent = r.balance > 0 ? "Cada adaptação usa 1 crédito. Se der erro, o crédito volta." : "Seus créditos acabaram. Em breve: pacotes para comprar mais.";
+  }
 }
 
 $("login").addEventListener("click", async () => {
-  try { await signIn(); } catch (e) { $("account").textContent = `Erro no login: ${(e as Error).message}`; return; }
+  try { await signIn(); } catch (e) { $("accountMsg").textContent = `Erro no login: ${(e as Error).message}`; return; }
   refreshAccount();
 });
 $("logout").addEventListener("click", async () => { await signOut(); refreshAccount(); });
 
+const LANG: Record<string, string> = { pt: "Português", en: "Inglês", es: "Espanhol", de: "Alemão", fr: "Francês", it: "Italiano" };
+
+function showCv(cv: CV | undefined) {
+  $("cvEmpty").hidden = !!cv;
+  $("cvView").hidden = !cv;
+  $("dropTitle").textContent = cv ? "Trocar o CV: arraste outro arquivo ou clique" : "Arraste seu CV aqui ou clique para escolher";
+  if (!cv) return;
+  $("cvName").textContent = cv.basics.name;
+  $("cvHeadline").textContent = cv.basics.headline ?? "";
+  $("cvLang").textContent = LANG[cv.language] ?? cv.language;
+  $("nWork").textContent = String(cv.work.length);
+  $("nEdu").textContent = String(cv.education?.length ?? 0);
+  $("nSkills").textContent = String((cv.skills ?? []).reduce((n, g) => n + g.keywords.length, 0));
+  $("nLangs").textContent = String(cv.languages?.length ?? 0);
+  $("workList").replaceChildren(...cv.work.slice(0, 6).map((w) => {
+    const li = document.createElement("li");
+    li.append(
+      Object.assign(document.createElement("span"), { textContent: `${w.position} · ${w.company}` }),
+      Object.assign(document.createElement("span"), { textContent: `${w.startDate} – ${w.endDate ?? "atual"}` }),
+    );
+    return li;
+  }));
+}
+
+function parseCv(): CV | undefined {
+  const raw = $<HTMLTextAreaElement>("cv").value.trim();
+  if (!raw) return undefined;
+  const cv = JSON.parse(raw) as CV;
+  if (!cv.basics?.name || !Array.isArray(cv.work)) throw new Error("O CV precisa de basics.name e work[].");
+  return cv;
+}
+
 async function load() {
-  $<HTMLTextAreaElement>("cv").value = JSON.stringify((await store.getCv()) ?? SAMPLE_CV, null, 2);
+  const cv = await store.getCv();
+  $<HTMLTextAreaElement>("cv").value = cv ? JSON.stringify(cv, null, 2) : "";
+  showCv(cv);
   const s = await store.getSettings();
   providerSel.value = s.providerId;
   $<HTMLInputElement>("model").value = s.model ?? "";
@@ -71,11 +124,9 @@ function originFor(providerId: string, baseUrl?: string): string | undefined {
   return PROVIDERS.find((p) => p.id === providerId)?.origin?.replace(":11434", "");
 }
 
-$("save").addEventListener("click", async () => {
-  const status = $("status");
+async function saveAll(status: HTMLElement) {
   try {
-    const cv = JSON.parse($<HTMLTextAreaElement>("cv").value) as CV;
-    if (!cv.basics?.name || !Array.isArray(cv.work)) throw new Error("O CV precisa de basics.name e work[].");
+    const cv = parseCv();
     const providerId = providerSel.value;
     const baseUrl = $<HTMLInputElement>("baseUrl").value.trim() || undefined;
     const origin = originFor(providerId, baseUrl);
@@ -83,48 +134,64 @@ $("save").addEventListener("click", async () => {
     if (origin && !(await api.permissions.request({ origins: [origin] }))) {
       throw new Error(`Sem permissão para acessar ${origin}, a extensão não consegue chamar o provedor.`);
     }
-    await store.setCv(cv);
+    if (cv) { await store.setCv(cv); showCv(cv); }
     await store.setSettings({
       providerId,
       model: $<HTMLInputElement>("model").value.trim() || undefined,
       apiKey: $<HTMLInputElement>("apiKey").value.trim() || undefined,
       baseUrl,
     });
-    status.className = "ok";
-    status.textContent = "Salvo.";
+    status.className = "status save-status ok";
+    status.textContent = "Tudo salvo.";
   } catch (e) {
-    status.className = "error";
+    status.className = "status save-status error";
     status.textContent = `Erro: ${(e as Error).message}`;
   }
-});
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>(".save")) {
+  b.addEventListener("click", () => saveAll(b.parentElement!.querySelector(".save-status")!));
+}
 
-$("import").addEventListener("click", async () => {
+async function importFile(file: File) {
   const status = $("importStatus");
-  const file = $<HTMLInputElement>("file").files?.[0];
-  if (!file) return void (status.textContent = "Escolha um arquivo primeiro.");
-  const btn = $<HTMLButtonElement>("import");
-  btn.disabled = true;
-  status.className = "";
+  status.className = "status";
+  const busy = (msg: string) => status.replaceChildren(Object.assign(document.createElement("span"), { className: "spinner dark" }), msg);
   try {
-    status.textContent = "Lendo o arquivo…";
+    busy("Lendo o arquivo…");
     const text = await extractText(file);
     $("rawText").textContent = text;
     const settings = await store.getSettings();
-    status.textContent = `Organizando o CV com ${PROVIDERS.find((p) => p.id === settings.providerId)?.label ?? settings.providerId}…`;
+    busy("Organizando seu CV com IA… (cerca de 15 segundos)");
     const r: any = await api.runtime.sendMessage({ type: "importCv", text });
     if (!r?.ok) throw new Error(r?.error ?? "Erro desconhecido");
-    $<HTMLTextAreaElement>("cv").value = JSON.stringify(r.cv, null, 2);
-    status.className = "ok";
+    const cv = r.cv as CV;
+    $<HTMLTextAreaElement>("cv").value = JSON.stringify(cv, null, 2);
+    await store.setCv(cv);
+    showCv(cv);
+    status.className = "status ok";
     status.textContent =
       settings.providerId === "mock"
-        ? "Importado em modo Mock (só nome, contato e resumo). Escolha um provedor de IA e salve para uma importação completa."
-        : "Importado. Revise o JSON abaixo e clique em Salvar.";
+        ? "Importado em modo teste (só nome, contato e resumo)."
+        : "CV importado e salvo. Confira os dados abaixo.";
   } catch (e) {
-    status.className = "error";
+    status.className = "status error";
     status.textContent = `Erro: ${(e as Error).message}`;
-  } finally {
-    btn.disabled = false;
   }
+}
+
+$<HTMLInputElement>("file").addEventListener("change", (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  if (f) importFile(f);
+  (e.target as HTMLInputElement).value = "";
+});
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => {
+  e.preventDefault();
+  drop.classList.remove("over");
+  const f = e.dataTransfer?.files?.[0];
+  if (f) importFile(f);
 });
 
 load();

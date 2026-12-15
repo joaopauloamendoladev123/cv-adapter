@@ -76,9 +76,10 @@ for (const target of targets) {
   }
   writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest, null, 2));
 
-  for (const page of ["popup/popup.html", "options/options.html", "popup/popup.css", "preview/preview.html"]) {
+  for (const page of ["popup/popup.html", "options/options.html", "options/options.css", "popup/popup.css", "preview/preview.html", "ui/theme.css"]) {
     cpSync(`src/${page}`, `${out}/${page}`);
   }
+  cpSync("icons", `${out}/icons`, { recursive: true });
   mkdirSync(`${out}/vendor`, { recursive: true });
   cpSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", `${out}/vendor/pdf.worker.min.mjs`);
   console.log(`✔ ${out}`);

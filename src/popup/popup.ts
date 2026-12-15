@@ -1,3 +1,6 @@
+import { CLOUD_CONFIGURED } from "../config";
+import { currentSession } from "../core/cloud/auth";
+import { store } from "../core/storage/store";
 import type { AdaptationResult, JobPosting } from "../core/types";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
@@ -31,15 +34,49 @@ async function jobFromSelection(tab: chrome.tabs.Tab): Promise<JobPosting | unde
   return { source: host.includes("gupy") ? "gupy" : "linkedin", url: tab.url ?? "", title: tab.title ?? "Vaga", description: text };
 }
 
-function showJob(j: JobPosting) {
+const SOURCE_LABEL: Record<string, string> = { linkedin: "LinkedIn", gupy: "Gupy" };
+
+function showJob(j: JobPosting, fromSelection = false) {
   job = j;
-  $("job").textContent = `${j.title}${j.company ? ` · ${j.company}` : ""}${j.location ? ` · ${j.location}` : ""}`;
-  $("desc").textContent = `Fonte: ${j.source} · Local: ${j.location ?? "?"} · País: ${j.country ?? "?"} · ${j.description.length} caracteres\n\n${j.description}`;
-  $("extracted").hidden = false;
-  $<HTMLButtonElement>("adapt").disabled = false;
+  $("jobEmpty").hidden = true;
+  $("jobInfo").hidden = false;
+  $("source").textContent = SOURCE_LABEL[j.source] ?? j.source;
+  $("selectionTag").hidden = !fromSelection;
+  $("jobTitle").textContent = j.title;
+  $("jobMeta").textContent = [j.company, j.location].filter(Boolean).join(" · ");
+  $("desc").textContent = j.description;
+  refreshAdaptButton();
+}
+
+let ready = { cv: false, login: true };
+function refreshAdaptButton() {
+  $<HTMLButtonElement>("adapt").disabled = !(job && ready.cv && ready.login);
+}
+
+function showCredits(r: { balance?: number | null; unlimited?: boolean }) {
+  const el = $("credits");
+  el.hidden = false;
+  if (r.unlimited) { el.className = "pill pill-brand"; el.textContent = "Ilimitado"; return; }
+  const n = r.balance ?? 0;
+  el.className = n > 0 ? "pill pill-ok" : "pill pill-muted";
+  el.textContent = `${n} ${n === 1 ? "crédito" : "créditos"}`;
+}
+
+async function checkSetup() {
+  const [cv, settings] = await Promise.all([store.getCv(), store.getSettings()]);
+  ready.cv = !!cv;
+  $("noCv").hidden = ready.cv;
+  if (settings.providerId === "cloud" && CLOUD_CONFIGURED) {
+    const s = await currentSession();
+    ready.login = !!s;
+    $("noLogin").hidden = ready.login;
+    if (s) api.runtime.sendMessage({ type: "credits" }).then((r: any) => r?.ok && showCredits(r)).catch(() => {});
+  }
+  refreshAdaptButton();
 }
 
 async function init() {
+  checkSetup();
   const [tab] = await api.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) return;
   try {
@@ -48,40 +85,47 @@ async function init() {
     showJob(r.job as JobPosting);
     return;
   } catch (e) {
-    $("error").textContent = (e as Error).message && (e as Error).message !== "Site não suportado" ? `Leitura automática falhou: ${(e as Error).message}` : "";
+    const msg = (e as Error).message;
+    if (msg && msg !== "Site não suportado") $("jobHelp").textContent = `Não consegui ler esta vaga automaticamente (${msg}). Selecione o texto da descrição na página e abra a extensão de novo.`;
   }
   // Leitura automática falhou: oferece usar o texto selecionado na página.
   try {
     const sel = await jobFromSelection(tab);
-    if (sel) {
-      showJob(sel);
-      $("error").textContent = "";
-      $("job").textContent += " (texto selecionado)";
-    } else {
-      $("job").textContent = "Não consegui ler a vaga automaticamente. Selecione o texto da descrição na página e abra o popup de novo.";
-    }
+    if (sel) showJob(sel, true);
   } catch {
     /* página onde não podemos injetar (ex.: chrome://) */
   }
 }
 
+function setBusy(busy: boolean, label: string) {
+  $<HTMLButtonElement>("adapt").disabled = busy;
+  $("adaptSpin").hidden = !busy;
+  $("adaptHint").hidden = !busy;
+  $("adaptLabel").textContent = label;
+}
+
 $("adapt").addEventListener("click", async () => {
   $("error").textContent = "";
-  $<HTMLButtonElement>("adapt").disabled = true;
-  $("adapt").textContent = "Adaptando…";
+  setBusy(true, "Adaptando seu CV…");
   const r: any = await api.runtime.sendMessage({ type: "adapt", job });
-  $<HTMLButtonElement>("adapt").disabled = false;
-  $("adapt").textContent = "Adaptar novamente";
+  setBusy(false, "Adaptar novamente");
   if (!r?.ok) {
-    $("error").textContent = r?.code === "no_credits" ? "Seus créditos acabaram. Compre um pacote nas opções da extensão." : r?.error ?? "Erro desconhecido";
+    $("error").textContent = r?.code === "no_credits" ? "Seus créditos acabaram. Compre um pacote nas configurações da extensão." : r?.error ?? "Erro desconhecido";
     return;
   }
-  $("balance").textContent = r.unlimited ? "Conta admin: uso ilimitado" : typeof r.balance === "number" ? `Créditos restantes: ${r.balance}` : "";
+  if (r.unlimited || typeof r.balance === "number") showCredits(r);
   result = r.result as AdaptationResult;
-  $("before").textContent = `${result.before.score}`;
-  $("after").textContent = `${result.after.score}`;
-  $("format").textContent = result.format === "europass" ? "Europass" : "ATS padrão";
-  $("missing").textContent = result.after.missing.join(", ") || "nenhuma";
+  const { before, after } = result;
+  $("before").textContent = `${before.score}`;
+  $("after").textContent = `${after.score}`;
+  const d = after.score - before.score;
+  $("delta").textContent = d > 0 ? `+${d} pontos` : d === 0 ? "sem mudança" : `${d} pontos`;
+  $("delta").className = d > 0 ? "pill pill-ok" : "pill pill-muted";
+  $("barBefore").style.width = `${Math.min(before.score, after.score)}%`;
+  $("barAfter").style.width = `${after.score}%`;
+  $("format").textContent = result.format === "europass" ? "Formato Europass" : "Formato ATS padrão";
+  $("missing").replaceChildren(...after.missing.map((m) => Object.assign(document.createElement("span"), { className: "chip", textContent: m })));
+  $("missingBox").hidden = after.missing.length === 0;
   $("notes").replaceChildren(...result.notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
   $("result").hidden = false;
 });
@@ -90,9 +134,11 @@ $("open").addEventListener("click", () => {
   if (result) api.tabs.create({ url: api.runtime.getURL("preview/preview.html") });
 });
 
-$("options").addEventListener("click", (e) => {
-  e.preventDefault();
-  api.runtime.openOptionsPage();
-});
+for (const id of ["options", "goCv", "goLogin"]) {
+  $(id).addEventListener("click", (e) => {
+    e.preventDefault();
+    api.runtime.openOptionsPage();
+  });
+}
 
 init();

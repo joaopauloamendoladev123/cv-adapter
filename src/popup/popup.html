@@ -1,20 +1,54 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
+<head><meta charset="utf-8"><link rel="stylesheet" href="../ui/theme.css"><link rel="stylesheet" href="popup.css"></head>
 <body>
-  <h1>CV Adapter ATS</h1>
-  <div id="job" class="muted">Abra uma vaga no LinkedIn ou na Gupy.</div>
-  <details id="extracted" hidden><summary>Ver texto lido da vaga</summary><pre id="desc"></pre></details>
-  <button id="adapt" disabled>Adaptar meu CV para esta vaga</button>
-  <div id="result" hidden>
-    <p>Pontuação ATS: <strong id="before"></strong> → <strong id="after"></strong> <span id="format" class="tag"></span></p>
-    <details><summary>Palavras-chave ausentes</summary><p id="missing" class="muted"></p></details>
-    <ul id="notes"></ul>
-    <p id="balance" class="muted"></p>
-    <button id="open">Abrir CV (imprimir/salvar PDF)</button>
-  </div>
-  <p id="error" class="error"></p>
-  <a href="#" id="options">Configurar CV e provedor</a>
+  <header class="top">
+    <div class="brand"><img src="../icons/icon-48.png" alt=""><div>CV Adapter<small>Seu CV sob medida para a vaga</small></div></div>
+    <div class="top-right">
+      <span id="credits" class="pill pill-muted" hidden></span>
+      <button id="options" class="icon-btn" title="Configurações" aria-label="Configurações">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section id="jobCard" class="card job">
+      <div id="jobEmpty" class="empty">
+        <div class="empty-icon">🔎</div>
+        <p><strong>Abra uma vaga no LinkedIn ou na Gupy</strong></p>
+        <p class="muted small" id="jobHelp">Depois clique no ícone da extensão de novo.</p>
+      </div>
+      <div id="jobInfo" hidden>
+        <div class="job-head"><span id="source" class="pill pill-brand"></span><span id="selectionTag" class="pill pill-muted" hidden>texto selecionado</span></div>
+        <h1 id="jobTitle"></h1>
+        <p id="jobMeta" class="muted"></p>
+        <details><summary>Ver texto lido da vaga</summary><pre id="desc" class="raw"></pre></details>
+      </div>
+    </section>
+
+    <div id="noCv" class="alert alert-warn" hidden>Você ainda não cadastrou seu CV. <a href="#" id="goCv">Cadastrar agora</a></div>
+    <div id="noLogin" class="alert alert-warn" hidden>Entre com sua conta Google para usar suas adaptações grátis. <a href="#" id="goLogin">Entrar</a></div>
+
+    <button id="adapt" class="btn btn-primary btn-block" disabled><span id="adaptSpin" class="spinner" hidden></span><span id="adaptLabel">Adaptar meu CV para esta vaga</span></button>
+    <p id="adaptHint" class="muted small center" hidden>Isso leva cerca de 10 segundos.</p>
+
+    <section id="result" class="card result" hidden>
+      <div class="score">
+        <div><span class="score-label">Antes</span><span id="before" class="score-num muted"></span></div>
+        <div class="arrow">→</div>
+        <div><span class="score-label">Depois</span><span id="after" class="score-num"></span></div>
+        <span id="delta" class="pill pill-ok"></span>
+      </div>
+      <div class="bar"><span id="barBefore"></span><span id="barAfter"></span></div>
+      <p class="small muted">Pontuação ATS: quanto o CV cobre as palavras-chave da vaga. <span id="format" class="pill pill-muted"></span></p>
+      <details id="missingBox"><summary>Palavras-chave da vaga que ainda faltam</summary><div id="missing" class="chips"></div></details>
+      <ul id="notes" class="notes"></ul>
+      <button id="open" class="btn btn-primary btn-block">Abrir CV e baixar em PDF</button>
+    </section>
+
+    <div id="error" class="alert alert-err"></div>
+  </main>
   <script src="popup.js"></script>
 </body>
 </html>

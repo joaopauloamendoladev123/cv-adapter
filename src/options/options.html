@@ -1,34 +1,93 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><title>CV Adapter ATS — Opções</title>
-<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto}textarea{width:100%;height:360px;font-family:monospace}
-label{display:block;margin-top:12px}.muted{color:#666}input,select{width:100%;padding:6px}.ok{color:#1b7f3b}.error{color:#b00020}</style></head>
+<head><meta charset="utf-8"><title>CV Adapter — Configurações</title>
+<link rel="stylesheet" href="../ui/theme.css"><link rel="stylesheet" href="options.css"></head>
 <body>
-  <h1>CV Adapter ATS</h1>
-  <h2>Seu CV mestre</h2>
-  <p>Importe seu CV em PDF ou DOCX. A IA escolhida abaixo organiza o conteúdo; revise o resultado e clique em Salvar.
-  O arquivo é lido no seu navegador e só o texto vai para o provedor de IA.</p>
-  <p><input type="file" id="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-  <button id="import">Importar</button> <span id="importStatus"></span></p>
-  <details><summary>Ver texto extraído do arquivo</summary><pre id="rawText" style="white-space:pre-wrap;max-height:240px;overflow:auto;background:#f6f6f6;padding:6px"></pre></details>
-  <p class="muted">Ou edite diretamente o JSON:</p>
-  <textarea id="cv" spellcheck="false"></textarea>
-  <h2>Provedor de LLM</h2>
-  <label>Provedor
-    <select id="provider"></select>
-  </label>
-  <div id="cloudBox" hidden>
-    <p id="account" class="muted"></p>
-    <p><button id="login">Entrar com Google</button> <button id="logout" hidden>Sair</button></p>
-    <details class="muted"><summary>Configuração do login (para o administrador)</summary>
-      <p>URL de retorno desta extensão, para cadastrar no Supabase: <code id="redirectUrl"></code></p>
-    </details>
-  </div>
-  <label id="modelRow">Modelo <input id="model"></label>
-  <label id="keyRow">Chave de API <input id="apiKey" type="password" placeholder="fica só neste navegador"></label>
-  <label id="urlRow">Endereço do servidor <input id="baseUrl"></label>
-  <p id="hint" class="muted"></p>
-  <p><button id="save">Salvar</button> <span id="status"></span></p>
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand"><img src="../icons/icon-48.png" alt=""><div>CV Adapter<small>Seu CV sob medida para cada vaga</small></div></div>
+      <div id="accountChip" class="account-chip" hidden>
+        <span id="avatar" class="avatar"></span>
+        <span id="chipEmail" class="chip-email"></span>
+        <span id="chipCredits" class="pill pill-ok"></span>
+        <button id="logout" class="btn btn-ghost btn-sm">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Seu CV, ajustado para cada vaga</h1>
+      <p class="muted">Cadastre seu CV uma vez. Em qualquer vaga do LinkedIn ou da Gupy, a extensão reescreve o texto para os requisitos da vaga, traduz quando preciso e gera o PDF no padrão do país.</p>
+    </section>
+
+    <section id="accountCard" class="card step" hidden>
+      <div class="step-head"><span class="step-n">1</span><div><h2>Sua conta</h2><p class="muted small">Necessária para guardar seus créditos.</p></div></div>
+      <div id="loggedOut">
+        <p>Entre com sua conta Google e ganhe <strong>3 adaptações grátis</strong>.</p>
+        <button id="login" class="btn btn-google">
+          <svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.4 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>
+          Entrar com Google
+        </button>
+      </div>
+      <div id="loggedIn" hidden>
+        <div class="balance">
+          <div><span class="muted small">Adaptações disponíveis</span><strong id="balanceNum">–</strong></div>
+          <p id="balanceNote" class="muted small"></p>
+        </div>
+      </div>
+      <div id="accountMsg" class="alert alert-err"></div>
+    </section>
+
+    <section class="card step">
+      <div class="step-head"><span class="step-n" id="cvStepN">2</span><div><h2>Seu CV</h2><p class="muted small">É a base de todas as adaptações. Nada é inventado: só reorganizamos e reescrevemos o que você já tem.</p></div></div>
+
+      <label id="drop" class="drop" for="file">
+        <input type="file" id="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+        <span class="drop-icon">⬆</span>
+        <strong id="dropTitle">Arraste seu CV aqui ou clique para escolher</strong>
+        <span class="muted small">PDF ou DOCX. O arquivo é lido no seu navegador.</span>
+      </label>
+      <div id="importStatus" class="status"></div>
+
+      <div id="cvEmpty" class="empty muted">Nenhum CV cadastrado ainda.</div>
+      <div id="cvView" class="cv-view" hidden>
+        <div class="cv-head">
+          <div><h3 id="cvName"></h3><p id="cvHeadline" class="muted"></p></div>
+          <span id="cvLang" class="pill pill-muted"></span>
+        </div>
+        <div class="cv-stats">
+          <div><strong id="nWork">0</strong><span>experiências</span></div>
+          <div><strong id="nEdu">0</strong><span>formações</span></div>
+          <div><strong id="nSkills">0</strong><span>competências</span></div>
+          <div><strong id="nLangs">0</strong><span>idiomas</span></div>
+        </div>
+        <ul id="workList" class="work-list"></ul>
+      </div>
+
+      <details class="advanced">
+        <summary>Editar dados manualmente</summary>
+        <p class="muted small">Formato JSON. Use se quiser corrigir algum detalhe que a importação não pegou.</p>
+        <textarea id="cv" spellcheck="false"></textarea>
+        <details><summary>Ver texto extraído do arquivo</summary><pre id="rawText" class="raw"></pre></details>
+        <div class="row-end"><span class="status save-status"></span><button class="btn btn-primary save">Salvar alterações</button></div>
+      </details>
+    </section>
+
+    <section id="providerCard" class="card step" hidden>
+      <div class="step-head"><span class="step-n">3</span><div><h2>Inteligência artificial</h2><p class="muted small">Versão de desenvolvimento: escolha quem faz a adaptação.</p></div></div>
+      <div class="grid2">
+        <label class="field">Provedor <select id="provider"></select></label>
+        <label class="field" id="modelRow">Modelo <input id="model"></label>
+        <label class="field" id="keyRow">Chave de API <input id="apiKey" type="password" placeholder="fica só neste navegador"></label>
+        <label class="field" id="urlRow">Endereço do servidor <input id="baseUrl"></label>
+      </div>
+      <p id="hint" class="muted small"></p>
+      <div class="row-end"><span class="status save-status"></span><button class="btn btn-primary save">Salvar</button></div>
+    </section>
+
+    <footer class="muted small">Seu CV fica guardado só neste navegador. Ao adaptar, o texto do CV e da vaga é enviado ao serviço de IA apenas para gerar a nova versão.</footer>
+  </main>
   <script type="module" src="options.js"></script>
 </body>
 </html>
