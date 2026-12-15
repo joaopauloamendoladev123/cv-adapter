@@ -60,6 +60,9 @@ for (const target of targets) {
   if (EDITION === "cloud") delete manifest.optional_host_permissions;
   if (target === "chrome") {
     manifest.background = { service_worker: "background/index.js" };
+    // Chave pública fixa: mantém o mesmo ID da extensão (clipeplmbfcjmojhccbfmcdpggjjlcfd) em qualquer
+    // pasta/computador, necessário para a URL de retorno do login Google. A chave privada NÃO fica no repositório.
+    manifest.key = readFileSync(new URL("../extension-key.pub", import.meta.url), "utf8").trim();
   } else {
     manifest.background = { scripts: ["background/index.js"] };
     manifest.browser_specific_settings = {

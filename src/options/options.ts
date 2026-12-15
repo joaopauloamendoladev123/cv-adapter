@@ -36,13 +36,14 @@ providerSel.addEventListener("change", refreshFields);
 async function refreshAccount() {
   const box = $("account");
   if (!CLOUD_CONFIGURED) return void (box.textContent = "Serviço em nuvem ainda não configurado nesta versão.");
+  $("redirectUrl").textContent = api.identity?.getRedirectURL?.() ?? "(indisponível neste navegador)";
   const s = await currentSession();
   $("login").hidden = !!s;
   $("logout").hidden = !s;
   if (!s) return void (box.textContent = "Você não está conectado.");
   box.textContent = `Conectado como ${s.email ?? "usuário"}. Consultando créditos…`;
   const r: any = await api.runtime.sendMessage({ type: "credits" });
-  box.textContent = `Conectado como ${s.email ?? "usuário"}. ${r?.ok ? `Créditos: ${r.balance}` : r?.error ?? ""}`;
+  box.textContent = `Conectado como ${s.email ?? "usuário"}. ${r?.ok ? (r.unlimited ? "Conta admin: uso ilimitado." : `Créditos: ${r.balance}`) : r?.error ?? ""}`;
 }
 
 $("login").addEventListener("click", async () => {

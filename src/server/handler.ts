@@ -10,8 +10,9 @@ export interface Usage { model: string; input_tokens?: number; output_tokens?: n
 export interface Deps {
   /** Valida o token de sessão e devolve o id do usuário (ou null). */
   getUserId(token: string): Promise<string | null>;
+  /** Saldo do usuário; -1 significa conta admin (ilimitada). */
   getBalance(userId: string): Promise<number>;
-  /** Debita 1 crédito; lança erro com message "no_credits" sem saldo. */
+  /** Debita 1 crédito (admin: não debita e devolve -1); lança erro com message "no_credits" sem saldo. */
   consumeCredit(userId: string): Promise<number>;
   refundCredit(userId: string): Promise<number>;
   registerImport(userId: string, dailyLimit: number): Promise<number>;
@@ -28,6 +29,8 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
+/** Converte o saldo do banco para a resposta: -1 = admin ilimitado. */
+const credit = (balance: number) => (balance < 0 ? { balance: null, unlimited: true } : { balance, unlimited: false });
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS } });
 
@@ -39,7 +42,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Faça login para continuar." });
 
-  if (route === "credits" && req.method === "GET") return json(200, { balance: await deps.getBalance(userId) });
+  if (route === "credits" && req.method === "GET") return json(200, credit(await deps.getBalance(userId)));
 
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body: any;
@@ -70,12 +73,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     try {
       const result = await adaptCv(cv, job, llm);
       await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage() });
-      return json(200, { result, balance });
+      return json(200, { result, ...credit(balance) });
     } catch (e) {
       // Falha nossa ou do modelo: o usuário não paga por ela.
       balance = await deps.refundCredit(userId);
       await deps.logAdaptation({ userId, jobUrl: job.url, status: "failed", usage: usage() });
-      return json(502, { error: "llm_failed", message: (e as Error).message, balance });
+      return json(502, { error: "llm_failed", message: (e as Error).message, ...credit(balance) });
     }
   }
   return json(404, { error: "not_found" });

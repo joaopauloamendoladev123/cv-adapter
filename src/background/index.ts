@@ -21,7 +21,7 @@ api.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
     return true;
   }
   if (msg?.type === "credits") {
-    cloud.credits().then((r) => sendResponse({ ok: true, balance: r.balance })).catch((e) => sendResponse({ ok: false, error: String(e?.message ?? e) }));
+    cloud.credits().then((r) => sendResponse({ ok: true, balance: r.balance, unlimited: !!r.unlimited })).catch((e) => sendResponse({ ok: false, error: String(e?.message ?? e) }));
     return true;
   }
   if (msg?.type !== "adapt") return;
@@ -30,14 +30,18 @@ api.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
     if (!cv) throw new Error("Cadastre seu CV nas opções da extensão primeiro.");
     const job = msg.job as JobPosting;
     const settings = await store.getSettings();
-    let result, balance: number | undefined;
-    if (settings.providerId === "cloud") ({ result, balance } = await cloud.adapt(cv, job));
+    let result, balance: number | null | undefined, unlimited = false;
+    if (settings.providerId === "cloud") {
+      const r = await cloud.adapt(cv, job);
+      ({ result, balance } = r);
+      unlimited = !!r.unlimited;
+    }
     else result = await adaptCv(cv, job, createProvider(settings));
     await store.setLastJob(job);
     await store.setLastResult(result);
-    return { result, balance };
+    return { result, balance, unlimited };
   })()
-    .then(({ result, balance }) => sendResponse({ ok: true, result, balance }))
+    .then(({ result, balance, unlimited }) => sendResponse({ ok: true, result, balance, unlimited }))
     .catch((e) => sendResponse({ ok: false, error: String(e?.message ?? e), code: e instanceof CloudError ? e.code : undefined }));
   return true; // resposta assíncrona
 });

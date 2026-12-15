@@ -22,6 +22,18 @@ const req = (path: string, body?: unknown, token = "good") =>
   new Request(`https://srv/functions/v1/api/${path}`, { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
 
 describe("servidor", () => {
+  it("admin (saldo -1) adapta sem limite e aparece como ilimitado", async () => {
+    const { deps } = fakeDeps();
+    deps.getBalance = async () => -1;
+    deps.consumeCredit = async () => -1;
+    expect(await (await handle(req("credits"), deps)).json()).toEqual({ balance: null, unlimited: true });
+    for (let i = 0; i < 5; i++) {
+      const r = await handle(req("adapt", { cv: SAMPLE_CV, job }), deps);
+      expect(r.status).toBe(200);
+      expect((await r.json()).unlimited).toBe(true);
+    }
+  });
+
   it("exige login", async () => {
     expect((await handle(req("credits", undefined, "bad"), fakeDeps().deps)).status).toBe(401);
   });

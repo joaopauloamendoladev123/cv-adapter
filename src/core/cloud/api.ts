@@ -19,7 +19,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const cloud = {
-  credits: () => call<{ balance: number }>("credits"),
-  adapt: (cv: CV, job: JobPosting) => call<{ result: AdaptationResult; balance: number }>("adapt", { cv, job }),
+  credits: () => call<{ balance: number | null; unlimited?: boolean }>("credits"),
+  adapt: (cv: CV, job: JobPosting) => call<{ result: AdaptationResult; balance: number | null; unlimited?: boolean }>("adapt", { cv, job }),
   importCv: (text: string) => call<{ cv: CV }>("import-cv", { text }),
 };

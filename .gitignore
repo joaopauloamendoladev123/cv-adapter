@@ -7,3 +7,5 @@ eval/flow/v*/
 eval/flow/report.html
 eval/flow/trajectory/
 eval/flow/blind/
+server/supabase/.temp/
+server/supabase/functions/.env

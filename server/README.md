@@ -6,9 +6,12 @@ Guarda os créditos, autentica com Google e chama a IA com a **nossa** chave (qu
 |---|---|
 | Banco: créditos (3 grátis no cadastro), extrato, adaptações, importações | `supabase/migrations/20261215000000_credits.sql` |
 | Função `api`: `GET /credits`, `POST /adapt` (debita 1 crédito, devolve se falhar), `POST /import-cv` (grátis, 10/dia) | `supabase/functions/api/index.ts` + `app.js` (gerado por `npm run server:build`) |
+| Contas admin (uso ilimitado, `set_admin`) | `supabase/migrations/20261215100000_admin.sql` |
 | Lógica testável (independente do Supabase) | `src/server/handler.ts`, testes em `tests/server.test.ts` |
 
 ## Colocar no ar (feito por você, com a sua conta)
+
+Passo a passo detalhado para Windows: [GUIA-LOGIN-GOOGLE.md](GUIA-LOGIN-GOOGLE.md).
 
 1. Crie um projeto em supabase.com e instale a CLI (`npm i -g supabase`), depois `supabase login` e `supabase link --project-ref <ref>` dentro de `server/`.
 2. **Login Google:** Google Cloud Console → credenciais OAuth (aplicativo Web) com a URL de callback que o Supabase mostra em *Authentication → Providers → Google*. Cole client id/secret no Supabase.
@@ -23,6 +26,7 @@ Guarda os créditos, autentica com Google e chama a IA com a **nossa** chave (qu
 
 ## Regras de cobrança
 
+- Admin (`credits.unlimited = true`, ligado com `select public.set_admin('email', true)` no SQL Editor): não debita crédito nem tem limite de importação.
 - Cadastro: +3 créditos (gatilho em `auth.users`).
 - Adaptação: −1 crédito, debitado antes da chamada; devolvido se a IA falhar.
 - Importação de CV: sem custo para o usuário, limitada a 10 por dia.

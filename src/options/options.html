@@ -20,6 +20,9 @@ label{display:block;margin-top:12px}.muted{color:#666}input,select{width:100%;pa
   <div id="cloudBox" hidden>
     <p id="account" class="muted"></p>
     <p><button id="login">Entrar com Google</button> <button id="logout" hidden>Sair</button></p>
+    <details class="muted"><summary>Configuração do login (para o administrador)</summary>
+      <p>URL de retorno desta extensão, para cadastrar no Supabase: <code id="redirectUrl"></code></p>
+    </details>
   </div>
   <label id="modelRow">Modelo <input id="model"></label>
   <label id="keyRow">Chave de API <input id="apiKey" type="password" placeholder="fica só neste navegador"></label>

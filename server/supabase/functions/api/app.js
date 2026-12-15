@@ -1588,9 +1588,21 @@ function extractJson(text) {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = fenced ? fenced[1] : text;
   const start = body.indexOf("{");
-  const end = body.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("A resposta do modelo n\xE3o cont\xE9m JSON.");
-  return body.slice(start, end + 1);
+  if (start < 0) throw new Error("A resposta do modelo n\xE3o cont\xE9m JSON.");
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < body.length; i++) {
+    const c = body[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === "\\") esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') inStr = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return body.slice(start, i + 1);
+  }
+  throw new Error("A resposta do modelo n\xE3o cont\xE9m JSON completo.");
 }
 
 // src/core/import/structure.ts
@@ -1650,6 +1662,7 @@ var CORS = {
   "Access-Control-Allow-Headers": "authorization, content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
 };
+var credit = (balance) => balance < 0 ? { balance: null, unlimited: true } : { balance, unlimited: false };
 var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS } });
 async function handle(req, deps) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -1657,7 +1670,7 @@ async function handle(req, deps) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Fa\xE7a login para continuar." });
-  if (route === "credits" && req.method === "GET") return json(200, { balance: await deps.getBalance(userId) });
+  if (route === "credits" && req.method === "GET") return json(200, credit(await deps.getBalance(userId)));
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body;
   try {
@@ -1696,11 +1709,11 @@ async function handle(req, deps) {
     try {
       const result = await adaptCv(cv, job, llm);
       await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage() });
-      return json(200, { result, balance });
+      return json(200, { result, ...credit(balance) });
     } catch (e) {
       balance = await deps.refundCredit(userId);
       await deps.logAdaptation({ userId, jobUrl: job.url, status: "failed", usage: usage() });
-      return json(502, { error: "llm_failed", message: e.message, balance });
+      return json(502, { error: "llm_failed", message: e.message, ...credit(balance) });
     }
   }
   return json(404, { error: "not_found" });

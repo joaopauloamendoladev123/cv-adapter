@@ -24,8 +24,8 @@ const deps: Deps = {
     return data.user?.id ?? null;
   },
   async getBalance(userId) {
-    const { data } = await admin.from("credits").select("balance").eq("user_id", userId).maybeSingle();
-    return data?.balance ?? 0;
+    const { data } = await admin.from("credits").select("balance, unlimited").eq("user_id", userId).maybeSingle();
+    return data?.unlimited ? -1 : data?.balance ?? 0;
   },
   consumeCredit: (u) => rpc<number>("consume_credit", { p_user: u }),
   refundCredit: (u) => rpc<number>("refund_credit", { p_user: u }),

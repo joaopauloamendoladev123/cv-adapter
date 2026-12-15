@@ -76,7 +76,7 @@ $("adapt").addEventListener("click", async () => {
     $("error").textContent = r?.code === "no_credits" ? "Seus créditos acabaram. Compre um pacote nas opções da extensão." : r?.error ?? "Erro desconhecido";
     return;
   }
-  $("balance").textContent = typeof r.balance === "number" ? `Créditos restantes: ${r.balance}` : "";
+  $("balance").textContent = r.unlimited ? "Conta admin: uso ilimitado" : typeof r.balance === "number" ? `Créditos restantes: ${r.balance}` : "";
   result = r.result as AdaptationResult;
   $("before").textContent = `${result.before.score}`;
   $("after").textContent = `${result.after.score}`;
