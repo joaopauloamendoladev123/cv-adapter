@@ -1,0 +1,82 @@
+// Lógica do servidor (independente de plataforma): autentica, cobra crédito, chama a IA e registra uso.
+// O ponto de entrada da Supabase Edge Function só injeta as dependências reais.
+import { adaptCv } from "../core/adapt";
+import { structureCv } from "../core/import/structure";
+import type { LlmProvider } from "../core/llm/provider";
+import type { CV, JobPosting } from "../core/types";
+
+export interface Usage { model: string; input_tokens?: number; output_tokens?: number }
+
+export interface Deps {
+  /** Valida o token de sessão e devolve o id do usuário (ou null). */
+  getUserId(token: string): Promise<string | null>;
+  getBalance(userId: string): Promise<number>;
+  /** Debita 1 crédito; lança erro com message "no_credits" sem saldo. */
+  consumeCredit(userId: string): Promise<number>;
+  refundCredit(userId: string): Promise<number>;
+  registerImport(userId: string, dailyLimit: number): Promise<number>;
+  logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage }): Promise<void>;
+  /** Cria o provedor de IA e devolve uma função para ler o uso da última chamada. */
+  adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
+  importLlm(): LlmProvider;
+}
+
+export const LIMITS = { cvBytes: 60_000, jobChars: 20_000, importChars: 40_000, importsPerDay: 10 };
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS } });
+
+export async function handle(req: Request, deps: Deps): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const userId = token ? await deps.getUserId(token) : null;
+  if (!userId) return json(401, { error: "unauthorized", message: "Faça login para continuar." });
+
+  if (route === "credits" && req.method === "GET") return json(200, { balance: await deps.getBalance(userId) });
+
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+  let body: any;
+  try { body = await req.json(); } catch { return json(400, { error: "bad_request", message: "JSON inválido." }); }
+
+  if (route === "import-cv") {
+    const text = String(body?.text ?? "");
+    if (text.length < 50 || text.length > LIMITS.importChars) return json(400, { error: "bad_request", message: "Texto do CV vazio ou grande demais." });
+    try { await deps.registerImport(userId, LIMITS.importsPerDay); }
+    catch (e) { if ((e as Error).message?.includes("import_limit")) return json(429, { error: "import_limit", message: "Limite diário de importações atingido." }); throw e; }
+    try { return json(200, { cv: await structureCv(text, deps.importLlm()) }); }
+    catch (e) { return json(502, { error: "llm_failed", message: (e as Error).message }); }
+  }
+
+  if (route === "adapt") {
+    const cv = body?.cv as CV | undefined;
+    const job = body?.job as JobPosting | undefined;
+    if (!cv?.basics?.name || !Array.isArray(cv.work) || !job?.description) return json(400, { error: "bad_request", message: "Envie cv e job." });
+    if (JSON.stringify(cv).length > LIMITS.cvBytes || job.description.length > LIMITS.jobChars) return json(413, { error: "too_large", message: "CV ou vaga grandes demais." });
+
+    let balance: number;
+    try { balance = await deps.consumeCredit(userId); }
+    catch (e) {
+      if ((e as Error).message?.includes("no_credits")) return json(402, { error: "no_credits", message: "Seus créditos acabaram. Compre um pacote para continuar.", balance: 0 });
+      throw e;
+    }
+    const { llm, usage } = deps.adaptLlm();
+    try {
+      const result = await adaptCv(cv, job, llm);
+      await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage() });
+      return json(200, { result, balance });
+    } catch (e) {
+      // Falha nossa ou do modelo: o usuário não paga por ela.
+      balance = await deps.refundCredit(userId);
+      await deps.logAdaptation({ userId, jobUrl: job.url, status: "failed", usage: usage() });
+      return json(502, { error: "llm_failed", message: (e as Error).message, balance });
+    }
+  }
+  return json(404, { error: "not_found" });
+}

@@ -4,6 +4,19 @@ import { build } from "esbuild";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const targets = process.argv[2] ? [process.argv[2]] : ["chrome", "firefox"];
+// EDITION=cloud gera a versão publicada (só conta com créditos). SUPABASE_URL/SUPABASE_ANON_KEY apontam o serviço.
+const EDITION = process.env.EDITION === "cloud" ? "cloud" : "dev";
+const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY ?? "";
+if (EDITION === "cloud" && !(SUPABASE_URL && SUPABASE_ANON_KEY)) {
+  console.error("EDITION=cloud exige SUPABASE_URL e SUPABASE_ANON_KEY");
+  process.exit(1);
+}
+const defines = {
+  __EDITION__: JSON.stringify(EDITION),
+  __SUPABASE_URL__: JSON.stringify(SUPABASE_URL),
+  __SUPABASE_ANON_KEY__: JSON.stringify(SUPABASE_ANON_KEY),
+};
 const base = JSON.parse(readFileSync("manifest.base.json", "utf8"));
 
 const entries = {
@@ -23,7 +36,7 @@ for (const target of targets) {
   const common = {
     bundle: true,
     target: target === "chrome" ? "chrome120" : "firefox142",
-    define: { __BROWSER__: JSON.stringify(target) },
+    define: { __BROWSER__: JSON.stringify(target), ...defines },
     logLevel: "warning",
   };
   // Opções em ESM: o pdf.js usa recursos de módulo.
@@ -35,11 +48,16 @@ for (const target of targets) {
     bundle: true,
     format: "iife",
     target: target === "chrome" ? "chrome120" : "firefox142",
-    define: { __BROWSER__: JSON.stringify(target) },
+    define: { __BROWSER__: JSON.stringify(target), ...defines },
     logLevel: "warning",
   });
 
   const manifest = structuredClone(base);
+  if (SUPABASE_URL) {
+    manifest.permissions.push("identity");
+    manifest.host_permissions.push(`${new URL(SUPABASE_URL).origin}/*`);
+  }
+  if (EDITION === "cloud") delete manifest.optional_host_permissions;
   if (target === "chrome") {
     manifest.background = { service_worker: "background/index.js" };
   } else {

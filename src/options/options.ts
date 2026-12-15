@@ -1,3 +1,5 @@
+import { CLOUD_CONFIGURED } from "../config";
+import { currentSession, signIn, signOut } from "../core/cloud/auth";
 import { extractText } from "../core/import/extract";
 import { PROVIDERS } from "../core/llm/registry";
 import { store } from "../core/storage/store";
@@ -13,6 +15,7 @@ const HINTS: Record<string, string> = {
   openai: "Crie a chave em platform.openai.com e informe o nome do modelo que quer usar.",
   ollama: 'Instale o Ollama, baixe um modelo (ollama pull <modelo>) e inicie com OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*".',
   mock: "Não usa IA: só acrescenta as palavras-chave ausentes, para testar o fluxo.",
+  cloud: "Entre com sua conta Google. Você ganha 3 adaptações grátis; depois, compre pacotes de créditos.",
 };
 
 for (const p of PROVIDERS) providerSel.append(new Option(p.label, p.id));
@@ -21,11 +24,32 @@ function refreshFields() {
   const info = PROVIDERS.find((p) => p.id === providerSel.value)!;
   $("keyRow").hidden = !info.needsKey;
   $("urlRow").hidden = info.id !== "ollama";
+  $("modelRow").hidden = info.id === "cloud" || info.id === "mock";
+  $("cloudBox").hidden = info.id !== "cloud";
+  if (info.id === "cloud") refreshAccount();
   $<HTMLInputElement>("model").placeholder = info.defaultModel ?? (info.id === "mock" ? "não se aplica" : "obrigatório");
   $<HTMLInputElement>("baseUrl").placeholder = info.defaultBaseUrl ?? "";
   $("hint").textContent = HINTS[info.id] ?? "";
 }
 providerSel.addEventListener("change", refreshFields);
+
+async function refreshAccount() {
+  const box = $("account");
+  if (!CLOUD_CONFIGURED) return void (box.textContent = "Serviço em nuvem ainda não configurado nesta versão.");
+  const s = await currentSession();
+  $("login").hidden = !!s;
+  $("logout").hidden = !s;
+  if (!s) return void (box.textContent = "Você não está conectado.");
+  box.textContent = `Conectado como ${s.email ?? "usuário"}. Consultando créditos…`;
+  const r: any = await api.runtime.sendMessage({ type: "credits" });
+  box.textContent = `Conectado como ${s.email ?? "usuário"}. ${r?.ok ? `Créditos: ${r.balance}` : r?.error ?? ""}`;
+}
+
+$("login").addEventListener("click", async () => {
+  try { await signIn(); } catch (e) { $("account").textContent = `Erro no login: ${(e as Error).message}`; return; }
+  refreshAccount();
+});
+$("logout").addEventListener("click", async () => { await signOut(); refreshAccount(); });
 
 async function load() {
   $<HTMLTextAreaElement>("cv").value = JSON.stringify((await store.getCv()) ?? SAMPLE_CV, null, 2);

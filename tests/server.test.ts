@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { handle, type Deps } from "../src/server/handler";
+import { MockProvider } from "../src/core/llm/providers/mock";
+import { SAMPLE_CV } from "../src/options/sample";
+
+function fakeDeps(start = 3, opts: { failLlm?: boolean } = {}) {
+  const state = { balance: start, logs: [] as any[], imports: 0 };
+  const deps: Deps = {
+    getUserId: async (t) => (t === "good" ? "u1" : null),
+    getBalance: async () => state.balance,
+    consumeCredit: async () => { if (state.balance <= 0) throw new Error("no_credits"); return --state.balance; },
+    refundCredit: async () => ++state.balance,
+    registerImport: async (_u, lim) => { if (state.imports >= lim) throw new Error("import_limit"); return lim - ++state.imports; },
+    logAdaptation: async (r) => void state.logs.push(r),
+    adaptLlm: () => ({ llm: opts.failLlm ? { id: "x", complete: async () => "não é json" } : new MockProvider(), usage: () => ({ model: "mock" }) }),
+    importLlm: () => new MockProvider(),
+  };
+  return { deps, state };
+}
+const job = { source: "gupy" as const, url: "https://x.gupy.io/jobs/1", title: "Dev", description: "React Node.js TypeScript Docker AWS" };
+const req = (path: string, body?: unknown, token = "good") =>
+  new Request(`https://srv/functions/v1/api/${path}`, { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+
+describe("servidor", () => {
+  it("exige login", async () => {
+    expect((await handle(req("credits", undefined, "bad"), fakeDeps().deps)).status).toBe(401);
+  });
+
+  it("3 adaptações grátis e depois 402", async () => {
+    const { deps, state } = fakeDeps();
+    for (let i = 2; i >= 0; i--) {
+      const r = await handle(req("adapt", { cv: SAMPLE_CV, job }), deps);
+      expect(r.status).toBe(200);
+      expect((await r.json()).balance).toBe(i);
+    }
+    const r = await handle(req("adapt", { cv: SAMPLE_CV, job }), deps);
+    expect(r.status).toBe(402);
+    expect(state.logs.filter((l) => l.status === "ok")).toHaveLength(3);
+  });
+
+  it("devolve o crédito quando a IA falha", async () => {
+    const { deps, state } = fakeDeps(1, { failLlm: true });
+    const r = await handle(req("adapt", { cv: SAMPLE_CV, job }), deps);
+    expect(r.status).toBe(502);
+    expect(state.balance).toBe(1);
+    expect(state.logs[0].status).toBe("failed");
+  });
+
+  it("recusa CV grande demais sem cobrar", async () => {
+    const { deps, state } = fakeDeps();
+    const big = { ...SAMPLE_CV, basics: { ...SAMPLE_CV.basics, summary: "x".repeat(70_000) } };
+    expect((await handle(req("adapt", { cv: big, job }), deps)).status).toBe(413);
+    expect(state.balance).toBe(3);
+  });
+
+  it("limita importações por dia", async () => {
+    const { deps } = fakeDeps();
+    const text = "Maria Exemplo\nmaria@ex.com\n" + "experiência ".repeat(10);
+    for (let i = 0; i < 10; i++) expect((await handle(req("import-cv", { text }), deps)).status).toBe(200);
+    expect((await handle(req("import-cv", { text }), deps)).status).toBe(429);
+  });
+});
+
+import { sessionFromRedirect } from "../src/core/cloud/auth";
+describe("login", () => {
+  it("lê a sessão do redirecionamento do Supabase", () => {
+    const payload = btoa(JSON.stringify({ email: "a@b.com" })).replace(/=+$/, "");
+    const s = sessionFromRedirect(`https://id.chromiumapp.org/#access_token=h.${payload}.s&refresh_token=r1&expires_in=3600&token_type=bearer`, 0);
+    expect(s).toEqual({ access_token: `h.${payload}.s`, refresh_token: "r1", expires_at: 3_600_000, email: "a@b.com" });
+    expect(() => sessionFromRedirect("https://id.chromiumapp.org/#error=access_denied&error_description=Negado")).toThrow("Negado");
+  });
+});

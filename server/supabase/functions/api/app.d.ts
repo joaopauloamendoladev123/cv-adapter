@@ -1,0 +1,21 @@
+// Tipos do pacote app.js (gerado de src/server/entry.ts). Manter em sincronia com src/server/handler.ts.
+export interface Usage { model: string; input_tokens?: number; output_tokens?: number }
+export interface LlmProvider { readonly id: string; complete(req: { system: string; user: string; maxTokens?: number }): Promise<string> }
+export interface Deps {
+  getUserId(token: string): Promise<string | null>;
+  getBalance(userId: string): Promise<number>;
+  consumeCredit(userId: string): Promise<number>;
+  refundCredit(userId: string): Promise<number>;
+  registerImport(userId: string, dailyLimit: number): Promise<number>;
+  logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage }): Promise<void>;
+  adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
+  importLlm(): LlmProvider;
+}
+export declare const LIMITS: { cvBytes: number; jobChars: number; importChars: number; importsPerDay: number };
+export declare function handle(req: Request, deps: Deps): Promise<Response>;
+export declare class AnthropicProvider implements LlmProvider {
+  readonly id: "anthropic";
+  lastMeta?: { model: string; usage: { input_tokens: number; output_tokens: number }; stop_reason: string | null };
+  constructor(settings: { providerId: string; apiKey?: string; model?: string });
+  complete(req: { system: string; user: string; maxTokens?: number }): Promise<string>;
+}

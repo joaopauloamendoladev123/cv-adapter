@@ -1,4 +1,5 @@
 // Tudo fica em storage.local do navegador; nada sai da máquina exceto a chamada ao LLM escolhido.
+import { EDITION } from "../../config";
 import type { ProviderSettings } from "../llm/provider";
 import type { AdaptationResult, CV, JobPosting } from "../types";
 
@@ -13,7 +14,7 @@ const set = (key: string, value: unknown) => api.storage.local.set({ [key]: valu
 export const store = {
   getCv: () => get<CV>("cv"),
   setCv: (cv: CV) => set("cv", cv),
-  getSettings: async () => (await get<ProviderSettings>("settings")) ?? { providerId: "mock" },
+  getSettings: async () => (await get<ProviderSettings>("settings")) ?? { providerId: EDITION === "cloud" ? "cloud" : "mock" },
   setSettings: (s: ProviderSettings) => set("settings", s),
   getLastJob: () => get<JobPosting>("lastJob"),
   setLastJob: (j: JobPosting) => set("lastJob", j),

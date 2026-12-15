@@ -13,7 +13,8 @@
     "eval:build": "esbuild eval/app.ts --bundle --platform=node --format=esm --outfile=eval/.build/app.mjs --log-level=warning",
     "eval:sonnet": "npm run eval:build && node eval/run-eval.mjs --flow eval/flow --variant baseline --model claude-sonnet-5-5",
     "eval:haiku": "npm run eval:build && node eval/run-eval.mjs --flow eval/flow --variant v1 --model claude-haiku-5-5",
-    "eval:report": "node eval/build-report.mjs eval/flow && node eval/blind-compare.mjs eval/flow 5"
+    "eval:report": "node eval/build-report.mjs eval/flow && node eval/blind-compare.mjs eval/flow 5",
+    "server:build": "esbuild src/server/entry.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=server/supabase/functions/api/app.js --log-level=warning"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",

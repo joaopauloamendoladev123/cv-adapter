@@ -72,7 +72,11 @@ $("adapt").addEventListener("click", async () => {
   const r: any = await api.runtime.sendMessage({ type: "adapt", job });
   $<HTMLButtonElement>("adapt").disabled = false;
   $("adapt").textContent = "Adaptar novamente";
-  if (!r?.ok) return void ($("error").textContent = r?.error ?? "Erro desconhecido");
+  if (!r?.ok) {
+    $("error").textContent = r?.code === "no_credits" ? "Seus créditos acabaram. Compre um pacote nas opções da extensão." : r?.error ?? "Erro desconhecido";
+    return;
+  }
+  $("balance").textContent = typeof r.balance === "number" ? `Créditos restantes: ${r.balance}` : "";
   result = r.result as AdaptationResult;
   $("before").textContent = `${result.before.score}`;
   $("after").textContent = `${result.after.score}`;

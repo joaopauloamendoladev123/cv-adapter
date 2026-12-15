@@ -17,7 +17,11 @@ label{display:block;margin-top:12px}.muted{color:#666}input,select{width:100%;pa
   <label>Provedor
     <select id="provider"></select>
   </label>
-  <label>Modelo <input id="model"></label>
+  <div id="cloudBox" hidden>
+    <p id="account" class="muted"></p>
+    <p><button id="login">Entrar com Google</button> <button id="logout" hidden>Sair</button></p>
+  </div>
+  <label id="modelRow">Modelo <input id="model"></label>
   <label id="keyRow">Chave de API <input id="apiKey" type="password" placeholder="fica só neste navegador"></label>
   <label id="urlRow">Endereço do servidor <input id="baseUrl"></label>
   <p id="hint" class="muted"></p>
