@@ -71,3 +71,19 @@ describe("extractJson", () => {
     expect(JSON.parse(extractJson('{"a":"x}{"} \n\nNotas: {"b":1}'))).toEqual({ a: "x}{" });
   });
 });
+
+import { extractKeywords as ek, sanitizeKeywords, scoreWeighted } from "../src/core/ats/keywords";
+describe("palavras-chave", () => {
+  it("lista de reserva ignora palavras institucionais", () => {
+    const k = ek("Temos o desafio de acabar com a fome. Também prezamos diversidade e meio ambiente. Precisamos fazer testes com pessoas onde não há React, Node.js e Kotlin. React React Kotlin.");
+    for (const bad of ["temos", "fazer", "pessoas", "onde", "nao", "tambem", "diversidade", "meio"]) expect(k).not.toContain(bad);
+    expect(k).toContain("react");
+  });
+  it("pontuação ponderada aceita aliases e frases", () => {
+    const kws = sanitizeKeywords([{ term: "JavaScript", aliases: ["JS"], required: true }, { term: "CI/CD", required: true }, { term: "testes automatizados" }, { term: "comunicação", kind: "soft" }])!;
+    const cv: any = { basics: { name: "A", summary: "Uso JS e pipelines de CI/CD." }, work: [{ company: "X", position: "Dev", startDate: "2020-01", highlights: ["Escrevi testes automatizados"] }], education: [], skills: [], languages: [] };
+    const r = scoreWeighted(cv, kws);
+    expect(r.matched).toEqual(["JavaScript", "CI/CD", "testes automatizados"]);
+    expect(r.score).toBe(Math.round((5 / 5.5) * 100));
+  });
+});

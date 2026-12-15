@@ -42,3 +42,8 @@ body { font-size: 14px; line-height: 1.5; }
 .row-end { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 10px; }
 footer { text-align: center; }
 .cv-head .pill { align-self: flex-start; }
+.login-box { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 18px 12px 8px; }
+.login-title { font-size: 18px; font-weight: 700; }
+.btn-login { min-width: 300px; height: 50px; font-size: 15px; border: 1px solid #c4c7cc; box-shadow: 0 2px 6px rgba(15, 23, 42, .12); margin: 6px 0 2px; }
+.btn-login:hover { background: #f8fafc; box-shadow: 0 4px 12px rgba(15, 23, 42, .16); border-color: #9aa0a6; }
+.btn-login svg { width: 20px; height: 20px; }

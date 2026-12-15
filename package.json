@@ -16,7 +16,8 @@
     "eval:report": "node eval/build-report.mjs eval/flow && node eval/blind-compare.mjs eval/flow 5",
     "server:build": "esbuild src/server/entry.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=server/supabase/functions/api/app.js --log-level=warning",
     "build:cloud": "node scripts/build.mjs --cloud",
-    "deploy": "node scripts/deploy.mjs"
+    "deploy": "node scripts/deploy.mjs",
+    "eval:sonnet-v2": "npm run eval:build && node eval/run-eval.mjs --flow eval/flow --variant v2 --model claude-sonnet-5-5"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",

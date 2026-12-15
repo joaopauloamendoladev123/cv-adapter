@@ -9,7 +9,7 @@ http.createServer((req, res) => {
       const payload = JSON.parse(b.messages[0].content);
       const cv = structuredClone(payload.cv);
       if (mode === 'invent') { cv.work.push({ company: 'Google', position: 'Staff Engineer', startDate: '2010-01', highlights: ['Liderei 500 pessoas'] }); }
-      cv.basics.summary = (cv.basics.summary || '') + ' ' + payload.keywords.slice(0, 5).join(' ');
+      cv.basics.summary = (cv.basics.summary || '') + ' ' + (payload.keywords ?? payload.job.description.split(/\s+/)).slice(0, 5).join(' ');
       const text = JSON.stringify({ cv, notes: [] });
       const ev = [
         { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: b.model, content: [], stop_reason: null, stop_sequence: null, usage } },
