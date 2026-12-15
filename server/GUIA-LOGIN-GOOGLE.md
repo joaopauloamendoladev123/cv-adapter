@@ -40,13 +40,15 @@ cd ..
 Use uma chave da Anthropic **só para o servidor** (crie uma nova no Console, separada da que usou na avaliação).
 
 ## 5. Gerar a extensão ligada ao seu Supabase
+Uma vez só: copie `.env.example` para `.env` na pasta do projeto e cole a chave **publishable** em `SUPABASE_ANON_KEY`
+(no cmd: `copy .env.example .env` e depois `notepad .env`).
+
+Daí em diante, para publicar tudo (banco, função e extensão) basta:
 ```
-set SUPABASE_URL=https://<ref>.supabase.co
-set SUPABASE_ANON_KEY=<chave anon/publishable>
-set EDITION=cloud
-npm run build
+npm run deploy
 ```
-No Brave: `brave://extensions` → remova a versão antiga → **Carregar sem compactação** → pasta `dist\chrome`.
+Se só mudou a extensão: `npm run build:cloud`.
+No Brave: `brave://extensions` → **Carregar sem compactação** → pasta `dist\chrome` (nas próximas vezes, só o botão ↻).
 
 ## 6. Entrar e virar admin
 1. Opções da extensão → **Entrar com Google**. A conta nova recebe 3 créditos.

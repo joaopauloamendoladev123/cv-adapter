@@ -1,9 +1,12 @@
 // Gera dist/chrome e dist/firefox a partir do mesmo código-fonte.
 // Diferença principal: Chrome usa background.service_worker; Firefox usa background.scripts.
 import { build } from "esbuild";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
-const targets = process.argv[2] ? [process.argv[2]] : ["chrome", "firefox"];
+// Lê o arquivo .env (se existir) para não precisar definir variáveis no terminal. Variáveis já definidas têm prioridade.
+if (existsSync(".env")) process.loadEnvFile(".env");
+if (process.argv.includes("--cloud")) process.env.EDITION = "cloud";
+const targets = process.argv[2] && !process.argv[2].startsWith("--") ? [process.argv[2]] : ["chrome", "firefox"];
 // EDITION=cloud gera a versão publicada (só conta com créditos). SUPABASE_URL/SUPABASE_ANON_KEY apontam o serviço.
 const EDITION = process.env.EDITION === "cloud" ? "cloud" : "dev";
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");

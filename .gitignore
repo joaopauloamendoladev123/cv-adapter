@@ -9,3 +9,4 @@ eval/flow/trajectory/
 eval/flow/blind/
 server/supabase/.temp/
 server/supabase/functions/.env
+.env
