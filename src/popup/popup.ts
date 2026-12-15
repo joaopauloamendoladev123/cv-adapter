@@ -123,6 +123,8 @@ $("adapt").addEventListener("click", async () => {
   $("delta").className = d > 0 ? "pill pill-ok" : "pill pill-muted";
   $("barBefore").style.width = `${Math.min(before.score, after.score)}%`;
   $("barAfter").style.width = `${after.score}%`;
+  const total = after.matched.length + after.missing.length;
+  $("coverage").textContent = `Seu CV agora cobre ${after.matched.length} de ${total} termos que o ATS procura nesta vaga (antes: ${before.matched.length}).`;
   $("format").textContent = result.format === "europass" ? "Formato Europass" : "Formato ATS padrão";
   $("missing").replaceChildren(...after.missing.map((m) => Object.assign(document.createElement("span"), { className: "chip", textContent: m })));
   $("missingBox").hidden = after.missing.length === 0;

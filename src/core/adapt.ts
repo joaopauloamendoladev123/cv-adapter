@@ -19,6 +19,8 @@ kind: "hard" (técnica), "tool" (ferramenta/plataforma), "cert", "domain", "titl
 
 PARTE 2 — Reescreva o CV para maximizar a aderência a esses termos:
 1. NUNCA invente empregos, cargos, datas, diplomas, certificações, números ou competências que o CV não sustente.
+   Mantenha o nome de cada cargo como no original (só traduza, se o idioma mudar).
+   NUNCA remova tecnologias, ferramentas ou práticas que já estão no CV (ex.: CI/CD, Jenkins); pode reagrupá-las.
 2. Para cada termo que o CV comprova (direta ou claramente equivalente — ex.: o CV diz "testes unitários com Jest" e a vaga
    pede "testes automatizados"), use o termo EXATO da vaga: no resumo, nas competências e no bullet da experiência correspondente.
    ATS faz busca literal, então sinônimos não contam.
@@ -54,5 +56,20 @@ export async function adaptCv(cv: CV, job: JobPosting, llm: LlmProvider): Promis
   const parsed = JSON.parse(raw) as { cv: CV; notes?: string[]; keywords?: unknown };
   const adapted: CV = { ...parsed.cv, language: targetLanguage };
   const keywords = sanitizeKeywords(parsed.keywords) ?? fallbackKeywords(job);
-  return { cv: adapted, format, before: scoreWeighted(cv, keywords), after: scoreWeighted(adapted, keywords), notes: parsed.notes ?? [] };
+  const before = scoreWeighted(cv, keywords);
+  // Rede de segurança: um termo da vaga que o CV original já tinha não pode sumir na reescrita.
+  const lost = before.matched.filter((t) => !scoreWeighted(adapted, keywords.filter((k) => k.term === t)).matched.length);
+  if (lost.length) restoreTerms(adapted, lost, targetLanguage);
+  return { cv: adapted, format, before, after: scoreWeighted(adapted, keywords), notes: parsed.notes ?? [] };
+}
+
+const EXTRA_GROUP: Record<string, string> = { pt: "Outras competências", en: "Additional skills", es: "Otras competencias", de: "Weitere Kenntnisse", fr: "Autres compétences", it: "Altre competenze" };
+
+/** Devolve ao CV adaptado termos que existiam no original e o LLM removeu. */
+export function restoreTerms(cv: CV, terms: string[], lang: string) {
+  cv.skills ??= [];
+  const name = EXTRA_GROUP[lang] ?? EXTRA_GROUP.en;
+  let group = cv.skills.find((g) => g.name === name);
+  if (!group) cv.skills.push((group = { name, keywords: [] }));
+  for (const t of terms) if (!group.keywords.includes(t)) group.keywords.push(t);
 }

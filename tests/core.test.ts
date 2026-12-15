@@ -87,3 +87,13 @@ describe("palavras-chave", () => {
     expect(r.score).toBe(Math.round((5 / 5.5) * 100));
   });
 });
+
+describe("adaptação não perde termos", () => {
+  it("devolve termo da vaga que o original tinha e a IA removeu", async () => {
+    const cv: any = { language: "pt", basics: { name: "A", summary: "Uso CI/CD e Java." }, work: [], education: [], skills: [], languages: [] };
+    const llm = { id: "x", complete: async () => JSON.stringify({ keywords: [{ term: "CI/CD", required: true }, { term: "Java", required: true }, { term: "Kotlin" }], cv: { ...cv, basics: { name: "A", summary: "Uso Java." } }, notes: [] }) };
+    const r = await adaptCv(cv, { source: "gupy", url: "u", title: "Dev", description: "Vaga para pessoa desenvolvedora com Java, Kotlin e CI/CD no Brasil." } as any, llm);
+    expect(r.after.score).toBeGreaterThanOrEqual(r.before.score);
+    expect(r.cv.skills.flatMap((s) => s.keywords)).toContain("CI/CD");
+  });
+});
