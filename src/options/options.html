@@ -6,7 +6,12 @@ label{display:block;margin-top:12px}.muted{color:#666}input,select{width:100%;pa
 <body>
   <h1>CV Adapter ATS</h1>
   <h2>Seu CV mestre</h2>
-  <p>Cole o CV no formato JSON da extensão (baseado no JSON Resume). A importação de PDF/DOCX virá numa próxima etapa.</p>
+  <p>Importe seu CV em PDF ou DOCX. A IA escolhida abaixo organiza o conteúdo; revise o resultado e clique em Salvar.
+  O arquivo é lido no seu navegador e só o texto vai para o provedor de IA.</p>
+  <p><input type="file" id="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+  <button id="import">Importar</button> <span id="importStatus"></span></p>
+  <details><summary>Ver texto extraído do arquivo</summary><pre id="rawText" style="white-space:pre-wrap;max-height:240px;overflow:auto;background:#f6f6f6;padding:6px"></pre></details>
+  <p class="muted">Ou edite diretamente o JSON:</p>
   <textarea id="cv" spellcheck="false"></textarea>
   <h2>Provedor de LLM</h2>
   <label>Provedor
@@ -17,6 +22,6 @@ label{display:block;margin-top:12px}.muted{color:#666}input,select{width:100%;pa
   <label id="urlRow">Endereço do servidor <input id="baseUrl"></label>
   <p id="hint" class="muted"></p>
   <p><button id="save">Salvar</button> <span id="status"></span></p>
-  <script src="options.js"></script>
+  <script type="module" src="options.js"></script>
 </body>
 </html>

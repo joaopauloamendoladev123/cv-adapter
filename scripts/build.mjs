@@ -20,8 +20,17 @@ for (const target of targets) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
 
+  const common = {
+    bundle: true,
+    target: target === "chrome" ? "chrome120" : "firefox142",
+    define: { __BROWSER__: JSON.stringify(target) },
+    logLevel: "warning",
+  };
+  // Opções em ESM: o pdf.js usa recursos de módulo.
+  const { ["options/options"]: optionsEntry, ...scriptEntries } = entries;
+  await build({ ...common, entryPoints: { "options/options": optionsEntry }, outdir: out, format: "esm" });
   await build({
-    entryPoints: entries,
+    entryPoints: scriptEntries,
     outdir: out,
     bundle: true,
     format: "iife",
@@ -49,5 +58,7 @@ for (const target of targets) {
   for (const page of ["popup/popup.html", "options/options.html", "popup/popup.css", "preview/preview.html"]) {
     cpSync(`src/${page}`, `${out}/${page}`);
   }
+  mkdirSync(`${out}/vendor`, { recursive: true });
+  cpSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", `${out}/vendor/pdf.worker.min.mjs`);
   console.log(`✔ ${out}`);
 }

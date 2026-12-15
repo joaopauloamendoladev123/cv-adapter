@@ -1,3 +1,4 @@
+import { extractText } from "../core/import/extract";
 import { PROVIDERS } from "../core/llm/registry";
 import { store } from "../core/storage/store";
 import type { CV } from "../core/types";
@@ -69,6 +70,35 @@ $("save").addEventListener("click", async () => {
   } catch (e) {
     status.className = "error";
     status.textContent = `Erro: ${(e as Error).message}`;
+  }
+});
+
+$("import").addEventListener("click", async () => {
+  const status = $("importStatus");
+  const file = $<HTMLInputElement>("file").files?.[0];
+  if (!file) return void (status.textContent = "Escolha um arquivo primeiro.");
+  const btn = $<HTMLButtonElement>("import");
+  btn.disabled = true;
+  status.className = "";
+  try {
+    status.textContent = "Lendo o arquivo…";
+    const text = await extractText(file);
+    $("rawText").textContent = text;
+    const settings = await store.getSettings();
+    status.textContent = `Organizando o CV com ${PROVIDERS.find((p) => p.id === settings.providerId)?.label ?? settings.providerId}…`;
+    const r: any = await api.runtime.sendMessage({ type: "importCv", text });
+    if (!r?.ok) throw new Error(r?.error ?? "Erro desconhecido");
+    $<HTMLTextAreaElement>("cv").value = JSON.stringify(r.cv, null, 2);
+    status.className = "ok";
+    status.textContent =
+      settings.providerId === "mock"
+        ? "Importado em modo Mock (só nome, contato e resumo). Escolha um provedor de IA e salve para uma importação completa."
+        : "Importado. Revise o JSON abaixo e clique em Salvar.";
+  } catch (e) {
+    status.className = "error";
+    status.textContent = `Erro: ${(e as Error).message}`;
+  } finally {
+    btn.disabled = false;
   }
 });
 
