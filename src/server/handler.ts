@@ -167,7 +167,8 @@ const RETURN_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-
 
 /** Webhook do Mercado Pago: valida a assinatura, consulta o pagamento e credita uma única vez. */
 async function mpWebhook(req: Request, deps: Deps): Promise<Response> {
-  if (req.method !== "POST" || !deps.payments) return json(200, { ignored: true });
+  if (req.method !== "POST") return json(200, { ignored: true });
+  if (!deps.payments) { console.warn("mp-webhook: pagamentos desligados (falta MP_ACCESS_TOKEN ou MP_WEBHOOK_SECRET)"); return json(200, { ignored: true, reason: "payments_off" }); }
   const url = new URL(req.url);
   let body: any = {};
   try { body = await req.json(); } catch { /* corpo vazio */ }
@@ -179,7 +180,10 @@ async function mpWebhook(req: Request, deps: Deps): Promise<Response> {
     dataId: url.searchParams.get("data.id") ?? (body?.data?.id != null ? String(body.data.id) : undefined),
     secret: deps.payments.webhookSecret,
   });
-  if (!ok) return json(401, { error: "bad_signature" });
+  if (!ok) {
+    console.warn("mp-webhook: assinatura inválida", { hasSig: !!req.headers.get("x-signature"), hasReqId: !!req.headers.get("x-request-id"), dataId });
+    return json(401, { error: "bad_signature" });
+  }
   if (type !== "payment" || !dataId) return json(200, { ignored: true });
   // O corpo é só um aviso; a verdade é o pagamento consultado na API.
   let payment: any;

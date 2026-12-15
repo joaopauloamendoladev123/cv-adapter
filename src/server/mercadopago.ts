@@ -40,7 +40,9 @@ export async function validSignature(opts: { xSignature?: string | null; xReques
     if (key === "v1") v1 = val;
   }
   if (!ts || !/^\d+$/.test(ts) || !v1) return false;
-  if (Math.abs((opts.now ?? Date.now()) - Number(ts) * 1000) > 300_000) return false;
+  // O Mercado Pago manda ts em segundos ou em milissegundos, conforme o tipo de aviso.
+  const tsMs = ts.length >= 13 ? Number(ts) : Number(ts) * 1000;
+  if (Math.abs((opts.now ?? Date.now()) - tsMs) > 300_000) return false;
   const expected = await hmacHex(opts.secret, buildManifest(opts.dataId?.trim() || undefined, opts.xRequestId?.trim() || undefined, ts));
   return safeEqual(expected, v1.toLowerCase());
 }

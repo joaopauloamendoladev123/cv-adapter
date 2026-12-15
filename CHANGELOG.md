@@ -3,6 +3,10 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.11.3 — 15/12/2026
+- Assinatura do aviso do Mercado Pago aceita o horário em milissegundos (antes só em segundos, o que podia recusar avisos verdadeiros).
+- Logs mais claros no webhook: avisa quando os pagamentos estão desligados ou a assinatura não confere. Espaços em volta das chaves MP_* são ignorados.
+
 ## 0.11.2 — 15/12/2026
 - Aviso do Mercado Pago com pagamento inexistente (ex.: "Simular notificação" do painel) agora responde 200 em vez de erro 500, para o Mercado Pago não ficar reenviando.
 

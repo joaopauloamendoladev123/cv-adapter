@@ -90,4 +90,14 @@ describe("Mercado Pago", () => {
     expect(await r.json()).toEqual({ ignored: true, reason: "payment_not_found" });
     expect(state.balance).toBe(0);
   });
+
+  it("aceita ts em milissegundos na assinatura", async () => {
+    const { d, state } = deps(approved);
+    const sig = await sign("987", "req-ms", Date.now());
+    const r = await handle(new Request("https://x/functions/v1/api/mp-webhook?data.id=987&type=payment", {
+      method: "POST", headers: { "x-signature": sig, "x-request-id": "req-ms" }, body: JSON.stringify({ type: "payment", data: { id: "987" } }),
+    }), d);
+    expect(r.status).toBe(200);
+    expect(state.balance).toBe(10);
+  });
 });

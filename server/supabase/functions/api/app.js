@@ -1724,7 +1724,7 @@ async function structureCv(text, llm) {
 var jobRef = (j) => ({ source: j.source, url: j.url, title: j.title, company: j.company, location: j.location });
 
 // src/version.ts
-var APP_VERSION = "0.11.2";
+var APP_VERSION = "0.11.3";
 
 // src/core/packs.ts
 var PACKS = [
@@ -1766,7 +1766,8 @@ async function validSignature(opts) {
     if (key === "v1") v1 = val;
   }
   if (!ts || !/^\d+$/.test(ts) || !v1) return false;
-  if (Math.abs((opts.now ?? Date.now()) - Number(ts) * 1e3) > 3e5) return false;
+  const tsMs = ts.length >= 13 ? Number(ts) : Number(ts) * 1e3;
+  if (Math.abs((opts.now ?? Date.now()) - tsMs) > 3e5) return false;
   const expected = await hmacHex(opts.secret, buildManifest(opts.dataId?.trim() || void 0, opts.xRequestId?.trim() || void 0, ts));
   return safeEqual(expected, v1.toLowerCase());
 }
@@ -1917,7 +1918,11 @@ var RETURN_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"
 <p style="color:#64748b;margin:0">Assim que o Mercado Pago aprovar, seus cr\xE9ditos aparecem na extens\xE3o (Pix costuma ser na hora). Pode fechar esta aba.</p>
 </div></body></html>`;
 async function mpWebhook(req, deps) {
-  if (req.method !== "POST" || !deps.payments) return json(200, { ignored: true });
+  if (req.method !== "POST") return json(200, { ignored: true });
+  if (!deps.payments) {
+    console.warn("mp-webhook: pagamentos desligados (falta MP_ACCESS_TOKEN ou MP_WEBHOOK_SECRET)");
+    return json(200, { ignored: true, reason: "payments_off" });
+  }
   const url = new URL(req.url);
   let body = {};
   try {
@@ -1932,7 +1937,10 @@ async function mpWebhook(req, deps) {
     dataId: url.searchParams.get("data.id") ?? (body?.data?.id != null ? String(body.data.id) : void 0),
     secret: deps.payments.webhookSecret
   });
-  if (!ok) return json(401, { error: "bad_signature" });
+  if (!ok) {
+    console.warn("mp-webhook: assinatura inv\xE1lida", { hasSig: !!req.headers.get("x-signature"), hasReqId: !!req.headers.get("x-request-id"), dataId });
+    return json(401, { error: "bad_signature" });
+  }
   if (type !== "payment" || !dataId) return json(200, { ignored: true });
   let payment;
   try {

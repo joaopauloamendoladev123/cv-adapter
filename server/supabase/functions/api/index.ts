@@ -12,8 +12,8 @@ const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
 const ADAPT_MODEL = Deno.env.get("ADAPT_MODEL") ?? "claude-sonnet-5-5";
 const IMPORT_MODEL = Deno.env.get("IMPORT_MODEL") ?? "claude-haiku-5-5";
 // Mercado Pago: sem MP_ACCESS_TOKEN a venda fica desligada (a extensão avisa).
-const MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
-const MP_WEBHOOK_SECRET = Deno.env.get("MP_WEBHOOK_SECRET") ?? "";
+const MP_ACCESS_TOKEN = (Deno.env.get("MP_ACCESS_TOKEN") ?? "").trim();
+const MP_WEBHOOK_SECRET = (Deno.env.get("MP_WEBHOOK_SECRET") ?? "").trim();
 const mp = MP_ACCESS_TOKEN ? mercadoPagoClient(MP_ACCESS_TOKEN) : undefined;
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
