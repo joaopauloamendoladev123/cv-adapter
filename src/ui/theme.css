@@ -81,3 +81,4 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(79, 70, 229, .15); }
 label.field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 pre.raw { white-space: pre-wrap; max-height: 240px; overflow: auto; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 12px; }
+.dev-banner { background: #dc2626; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; padding: 8px 12px; text-align: center; }

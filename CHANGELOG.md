@@ -3,6 +3,10 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.11.1 — 15/12/2026
+- `npm run build` agora gera sempre a versão de produção (ligada à sua conta e ao Supabase do .env). Se faltar o .env, o build para com uma mensagem clara em vez de sair em modo de teste.
+- A versão de teste só sai com `npm run build:dev` e mostra uma faixa vermelha "VERSÃO DE TESTE" no popup e nas opções.
+
 ## 0.11.0 — 15/12/2026
 - Histórico de CVs adaptados: cada CV gerado fica guardado na sua conta e neste navegador.
 - Ao reabrir a extensão na mesma vaga, o resultado aparece de novo (com data e hora), sem gastar crédito. "Adaptar novamente" continua disponível.

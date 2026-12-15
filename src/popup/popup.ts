@@ -1,4 +1,4 @@
-import { CLOUD_CONFIGURED } from "../config";
+import { CLOUD_CONFIGURED, EDITION } from "../config";
 import { cloud } from "../core/cloud/api";
 import { currentSession } from "../core/cloud/auth";
 import { findByJob, jobKey } from "../core/history";
@@ -190,3 +190,11 @@ for (const id of ["options", "goCv", "goLogin"]) {
 
 $("ver").textContent = `v${APP_VERSION}`;
 init();
+
+// Deixa impossível confundir a versão de teste com a de produção.
+if (EDITION === "dev") {
+  const b = document.createElement("div");
+  b.className = "dev-banner";
+  b.textContent = "VERSÃO DE TESTE (desenvolvimento): não usa sua conta. Para produção: npm run build ou npm run deploy.";
+  document.body.prepend(b);
+}

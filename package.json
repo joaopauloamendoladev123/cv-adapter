@@ -1,11 +1,12 @@
 {
   "name": "cv-adapter",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "description": "Extensão de navegador que adapta o CV aos requisitos da vaga para maximizar a pontuação ATS.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:dev": "node scripts/build.mjs --dev",
     "build:chrome": "node scripts/build.mjs chrome",
     "build:firefox": "node scripts/build.mjs firefox",
     "typecheck": "tsc --noEmit",

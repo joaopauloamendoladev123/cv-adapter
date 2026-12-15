@@ -6,13 +6,15 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 // Lê o arquivo .env (se existir) para não precisar definir variáveis no terminal. Variáveis já definidas têm prioridade.
 if (existsSync(".env")) process.loadEnvFile(".env");
 if (process.argv.includes("--cloud")) process.env.EDITION = "cloud";
+if (process.argv.includes("--dev")) process.env.EDITION = "dev";
 const targets = process.argv[2] && !process.argv[2].startsWith("--") ? [process.argv[2]] : ["chrome", "firefox"];
-// EDITION=cloud gera a versão publicada (só conta com créditos). SUPABASE_URL/SUPABASE_ANON_KEY apontam o serviço.
-const EDITION = process.env.EDITION === "cloud" ? "cloud" : "dev";
+// Padrão: versão de produção (só conta com créditos), apontando para SUPABASE_URL/SUPABASE_ANON_KEY do .env.
+// A versão de desenvolvimento (simulador, chave própria, Ollama) só sai com --dev ou EDITION=dev.
+const EDITION = process.env.EDITION === "dev" ? "dev" : "cloud";
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY ?? "";
 if (EDITION === "cloud" && !(SUPABASE_URL && SUPABASE_ANON_KEY)) {
-  console.error("EDITION=cloud exige SUPABASE_URL e SUPABASE_ANON_KEY");
+  console.error("✖ Faltam SUPABASE_URL e SUPABASE_ANON_KEY no arquivo .env (copie de .env.example e preencha a chave publishable).\n  Para gerar a versão de teste/desenvolvimento, use: npm run build:dev");
   process.exit(1);
 }
 const defines = {

@@ -327,3 +327,11 @@ function renderHistory(items: HistoryEntry[]) {
 
 load().then(syncCv).then(loadHistory);
 if (location.hash === "#historico") setTimeout(() => $("historico").scrollIntoView({ behavior: "smooth" }), 300);
+
+// Deixa impossível confundir a versão de teste com a de produção.
+if (EDITION === "dev") {
+  const b = document.createElement("div");
+  b.className = "dev-banner";
+  b.textContent = "VERSÃO DE TESTE (desenvolvimento): não usa sua conta. Para produção: npm run build ou npm run deploy.";
+  document.body.prepend(b);
+}

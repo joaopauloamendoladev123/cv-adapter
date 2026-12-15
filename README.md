@@ -7,7 +7,8 @@ Extensão para Chrome e Firefox que lê a vaga aberta no LinkedIn ou na Gupy, ad
 ```bash
 npm install
 npm test          # testes do núcleo (ATS, região, idioma, pipeline)
-npm run build     # gera dist/chrome e dist/firefox
+npm run build     # gera dist/chrome e dist/firefox de PRODUÇÃO (lê SUPABASE_URL/ANON_KEY do .env)
+npm run build:dev # versão de teste/desenvolvimento (simulador, chave própria, Ollama)
 ```
 
 **Chrome:** `chrome://extensions` → Modo do desenvolvedor → *Carregar sem compactação* → `dist/chrome`.
