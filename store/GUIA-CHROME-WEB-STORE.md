@@ -54,6 +54,7 @@ Tudo o que você precisa colar na loja está neste arquivo. As imagens estão em
 - **Ícone da loja (128×128):** `store/icone-128.png`
 - **Capturas de tela (1280×800):** `store/captura-1-adaptacao.png`, `captura-2-historico.png`, `captura-3-pdf.png`, `captura-4-creditos.png`
 - **Bloco promocional pequeno (440×280):** `store/bloco-promocional-440x280.png`
+- **Bloco de letreiro (1400×560, opcional):** `store/letreiro-1400x560.png`
 - **Site oficial / suporte:** pode deixar em branco ou usar o link do GitHub, se o repositório for público.
 
 ### Aba "Privacidade"
