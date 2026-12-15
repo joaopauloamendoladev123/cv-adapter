@@ -64,3 +64,10 @@ describe("pipeline", () => {
     expect(html).toContain("Work Experience");
   });
 });
+
+import { extractJson } from "../src/core/llm/json";
+describe("extractJson", () => {
+  it("ignora texto e objetos depois do primeiro JSON", () => {
+    expect(JSON.parse(extractJson('{"a":"x}{"} \n\nNotas: {"b":1}'))).toEqual({ a: "x}{" });
+  });
+});
