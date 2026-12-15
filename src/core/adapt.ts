@@ -32,7 +32,9 @@ PARTE 2 — Reescreva o CV para maximizar a aderência a esses termos:
 7. Responda apenas com JSON, sem texto antes ou depois:
    {"keywords": [{"term": "...", "aliases": ["..."], "required": true, "kind": "hard"}],
     "cv": <CV no mesmo schema>, "notes": [<observações para o candidato>]}
-   Nas notes, diga quais requisitos obrigatórios o candidato não comprova, para ele decidir se tem e quer acrescentar.`;
+   Nas notes, diga quais requisitos obrigatórios o candidato não comprova, para ele decidir se tem e quer acrescentar.
+   Escreva as notes SEMPRE em português do Brasil (são para o candidato, não para o recrutador), mesmo que o CV esteja em outro idioma.
+   Não comente nas notes palavras de cultura, benefícios ou domínio da empresa.`;
 
 /** Lista de reserva (sem LLM): termos mais frequentes da vaga. */
 const fallbackKeywords = (job: JobPosting): JobKeyword[] =>

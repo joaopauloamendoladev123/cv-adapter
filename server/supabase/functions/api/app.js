@@ -1613,7 +1613,9 @@ PARTE 2 \u2014 Reescreva o CV para maximizar a ader\xEAncia a esses termos:
 7. Responda apenas com JSON, sem texto antes ou depois:
    {"keywords": [{"term": "...", "aliases": ["..."], "required": true, "kind": "hard"}],
     "cv": <CV no mesmo schema>, "notes": [<observa\xE7\xF5es para o candidato>]}
-   Nas notes, diga quais requisitos obrigat\xF3rios o candidato n\xE3o comprova, para ele decidir se tem e quer acrescentar.`;
+   Nas notes, diga quais requisitos obrigat\xF3rios o candidato n\xE3o comprova, para ele decidir se tem e quer acrescentar.
+   Escreva as notes SEMPRE em portugu\xEAs do Brasil (s\xE3o para o candidato, n\xE3o para o recrutador), mesmo que o CV esteja em outro idioma.
+   N\xE3o comente nas notes palavras de cultura, benef\xEDcios ou dom\xEDnio da empresa.`;
 var fallbackKeywords = (job) => extractKeywords(`${job.title}
 ${job.description}`, 20).map((term) => ({ term }));
 async function adaptCv(cv, job, llm) {
