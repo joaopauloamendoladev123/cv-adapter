@@ -24,6 +24,7 @@ export const cloud = {
   history: () => call<{ items: HistoryEntry[] }>("history"),
   historyItem: (id: string) => call<{ item: HistoryEntry }>(`history?id=${encodeURIComponent(id)}`),
   deleteHistory: (id: string) => call<{ ok: true }>("history-delete", { id }),
+  deleteData: () => call<{ ok: true }>("delete-data", {}),
   getCv: () => call<{ cv: CV | null }>("cv"),
   saveCv: (cv: CV) => call<{ ok: true }>("cv", { cv }),
   importCv: (text: string) => call<{ cv: CV }>("import-cv", { text }),

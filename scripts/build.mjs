@@ -7,6 +7,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 if (existsSync(".env")) process.loadEnvFile(".env");
 if (process.argv.includes("--cloud")) process.env.EDITION = "cloud";
 if (process.argv.includes("--dev")) process.env.EDITION = "dev";
+// --store: pacote para enviar à Chrome Web Store (a loja não aceita o campo "key" no manifest).
+const STORE = process.argv.includes("--store");
 const targets = process.argv[2] && !process.argv[2].startsWith("--") ? [process.argv[2]] : ["chrome", "firefox"];
 // Padrão: versão de produção (só conta com créditos), apontando para SUPABASE_URL/SUPABASE_ANON_KEY do .env.
 // A versão de desenvolvimento (simulador, chave própria, Ollama) só sai com --dev ou EDITION=dev.
@@ -65,9 +67,12 @@ for (const target of targets) {
   if (EDITION === "cloud") delete manifest.optional_host_permissions;
   if (target === "chrome") {
     manifest.background = { service_worker: "background/index.js" };
-    // Chave pública fixa: mantém o mesmo ID da extensão (clipeplmbfcjmojhccbfmcdpggjjlcfd) em qualquer
-    // pasta/computador, necessário para a URL de retorno do login Google. A chave privada NÃO fica no repositório.
-    manifest.key = readFileSync(new URL("../extension-key.pub", import.meta.url), "utf8").trim();
+    // Chave pública fixa: mantém o mesmo ID da extensão em qualquer pasta/computador (a URL de retorno do login
+    // Google depende dele). Depois de publicada, usamos a chave da loja (extension-key.store.pub), assim a versão
+    // carregada como pasta tem o mesmo ID da loja. A loja não aceita "key", então o pacote --store vai sem ela.
+    const storeKey = new URL("../extension-key.store.pub", import.meta.url);
+    const keyFile = existsSync(storeKey) ? storeKey : new URL("../extension-key.pub", import.meta.url);
+    if (!STORE) manifest.key = readFileSync(keyFile, "utf8").replace(/-----[^-]+-----|\s/g, "").trim();
   } else {
     manifest.background = { scripts: ["background/index.js"] };
     manifest.browser_specific_settings = {

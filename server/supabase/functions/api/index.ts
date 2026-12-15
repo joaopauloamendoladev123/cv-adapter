@@ -75,6 +75,12 @@ const deps: Deps = {
     const r = data.result;
     return { id: String(data.id), at: data.created_at, job: data.job, before: r.before.score, after: r.after.score, format: r.format, result: r };
   },
+  async deleteData(userId) {
+    const a = await admin.from("cv_profiles").delete().eq("user_id", userId);
+    if (a.error) throw new Error(`cv: ${a.error.message}`);
+    const b = await admin.from("adaptations").update({ job: null, result: null, hidden: true }).eq("user_id", userId);
+    if (b.error) throw new Error(`history: ${b.error.message}`);
+  },
   async hideHistory(userId, id) {
     if (!/^\d+$/.test(id)) return;
     const { error } = await admin.from("adaptations").update({ hidden: true }).eq("user_id", userId).eq("id", id);

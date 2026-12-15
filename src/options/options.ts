@@ -1,4 +1,4 @@
-import { CLOUD_CONFIGURED, EDITION } from "../config";
+import { API_BASE, CLOUD_CONFIGURED, EDITION } from "../config";
 import { cloud } from "../core/cloud/api";
 import { currentSession, signIn, signOut } from "../core/cloud/auth";
 import { extractText } from "../core/import/extract";
@@ -324,6 +324,23 @@ function renderHistory(items: HistoryEntry[]) {
     return li;
   }));
 }
+
+$<HTMLAnchorElement>("privacyLink").href = `${API_BASE}/privacidade`;
+$("privacyLink").hidden = !CLOUD_CONFIGURED;
+cloudActive().then((on) => ($("deleteData").hidden = !on));
+$("deleteData").addEventListener("click", async () => {
+  const b = $<HTMLButtonElement>("deleteData");
+  if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Clique de novo para apagar seu CV e todo o histórico da conta"; return; }
+  b.disabled = true;
+  try {
+    await cloud.deleteData();
+    await store.clearPersonal();
+    $<HTMLTextAreaElement>("cv").value = "";
+    showCv(undefined);
+    renderHistory([]);
+    b.textContent = "Dados apagados. Seus créditos continuam na conta.";
+  } catch (e) { b.textContent = `Não consegui apagar: ${(e as Error).message}`; b.disabled = false; }
+});
 
 load().then(syncCv).then(loadHistory);
 if (location.hash === "#historico") setTimeout(() => $("historico").scrollIntoView({ behavior: "smooth" }), 300);

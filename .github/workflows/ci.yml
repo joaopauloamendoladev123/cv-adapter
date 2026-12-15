@@ -71,6 +71,9 @@ jobs:
           V=$(node -p "require('./package.json').version")
           (cd dist/chrome && zip -qr "../../cv-adapter-chrome-v$V.zip" .)
           (cd dist/firefox && zip -qr "../../cv-adapter-firefox-v$V.zip" .)
+          # Pacote para a Chrome Web Store: igual ao do Chrome, mas sem o campo "key" (a loja recusa).
+          node scripts/build.mjs chrome --store
+          (cd dist/chrome && zip -qr "../../cv-adapter-chrome-loja-v$V.zip" .)
       - uses: actions/upload-artifact@v4
         with:
           name: extensao
@@ -81,3 +84,15 @@ jobs:
         with:
           files: cv-adapter-*.zip
           body_path: CHANGELOG.md
+      - name: Enviar para a Chrome Web Store
+        # Só roda em tags e depois que o item existir na loja (vars CWS_EXTENSION_ID e CWS_PUBLISHER_ID).
+        if: startsWith(github.ref, 'refs/tags/v') && vars.CWS_EXTENSION_ID != ''
+        env:
+          EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+          PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          npx --yes chrome-webstore-upload-cli@4 --source "cv-adapter-chrome-loja-v$V.zip"

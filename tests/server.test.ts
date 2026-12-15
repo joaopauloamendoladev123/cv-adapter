@@ -16,6 +16,7 @@ function fakeDeps(start = 3, opts: { failLlm?: boolean } = {}) {
       .map((l, i) => ({ id: String(state.logs.indexOf(l) + 1), at: "2026-12-15T00:00:00Z", job: l.job, before: l.result.before.score, after: l.result.after.score, format: l.result.format })).reverse().slice(0, lim),
     getHistory: async (_u, id) => { const l = state.logs[Number(id) - 1]; return l?.result && !state.hidden.has(id) ? { id, at: "", job: l.job, before: 0, after: 0, format: l.result.format, result: l.result } : null; },
     hideHistory: async (_u, id) => void state.hidden.add(id),
+    deleteData: async () => { state.cv = undefined; state.logs.forEach((_, i) => state.hidden.add(String(i + 1))); },
     addPurchaseCredits: async (_u, credits, ref) => {
       if (!state.paid.has(ref)) { state.paid.add(ref); state.balance += credits; }
       return state.balance;
@@ -32,6 +33,18 @@ const req = (path: string, body?: unknown, token = "good") =>
   new Request(`https://srv/functions/v1/api/${path}`, { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
 
 describe("servidor", () => {
+  it("política de privacidade é pública e 'apagar meus dados' limpa CV e histórico", async () => {
+    const { deps } = fakeDeps();
+    const p = await handle(new Request("https://srv/functions/v1/api/privacidade"), deps);
+    expect(p.status).toBe(200);
+    expect(await p.text()).toContain("Política de Privacidade");
+    await handle(req("cv", { cv: SAMPLE_CV }), deps);
+    await handle(req("adapt", { cv: SAMPLE_CV, job }), deps);
+    expect((await handle(req("delete-data", {}), deps)).status).toBe(200);
+    expect((await (await handle(req("cv"), deps)).json()).cv).toBeNull();
+    expect((await (await handle(req("history"), deps)).json()).items).toHaveLength(0);
+  });
+
   it("guarda cada CV adaptado no histórico, abre por id e remove da lista", async () => {
     const { deps } = fakeDeps();
     const a = await (await handle(req("adapt", { cv: SAMPLE_CV, job }), deps)).json();

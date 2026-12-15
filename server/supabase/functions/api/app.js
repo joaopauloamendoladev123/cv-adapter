@@ -1724,7 +1724,7 @@ async function structureCv(text, llm) {
 var jobRef = (j) => ({ source: j.source, url: j.url, title: j.title, company: j.company, location: j.location });
 
 // src/version.ts
-var APP_VERSION = "0.11.3";
+var APP_VERSION = "0.12.0";
 
 // src/core/packs.ts
 var PACKS = [
@@ -1823,6 +1823,9 @@ async function route(req, deps) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const route2 = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   if (route2 === "mp-webhook") return mpWebhook(req, deps);
+  if (route2 === "privacidade" || route2 === "privacy") {
+    return new Response(PRIVACY_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
+  }
   if (route2 === "mp-return") {
     return new Response(RETURN_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
   }
@@ -1864,6 +1867,10 @@ async function route(req, deps) {
     if (!cv?.basics?.name || !Array.isArray(cv.work)) return json(400, { error: "bad_request", message: "CV inv\xE1lido." });
     if (JSON.stringify(cv).length > LIMITS.cvBytes) return json(413, { error: "too_large", message: "CV grande demais." });
     await deps.saveCv(userId, cv);
+    return json(200, { ok: true });
+  }
+  if (route2 === "delete-data") {
+    await deps.deleteData(userId);
     return json(200, { ok: true });
   }
   if (route2 === "history-delete") {
@@ -1954,6 +1961,50 @@ async function mpWebhook(req, deps) {
   const balance = await deps.addPurchaseCredits(c.userId, c.credits, c.paymentId);
   return json(200, { credited: true, balance });
 }
+var PRIVACY_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pol\xEDtica de Privacidade \xB7 CV Adapter ATS</title>
+<style>body{font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#f6f7fb;margin:0}
+main{max-width:760px;margin:40px auto;background:#fff;padding:36px 44px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+h1{font-size:26px;margin-top:0}h2{font-size:18px;margin-top:28px}li{margin:4px 0}.muted{color:#64748b;font-size:14px}</style></head><body><main>
+<h1>Pol\xEDtica de Privacidade do CV Adapter ATS</h1>
+<p class="muted">\xDAltima atualiza\xE7\xE3o: 15 de dezembro de 2026</p>
+<p>O CV Adapter ATS \xE9 uma extens\xE3o de navegador que reescreve o seu curr\xEDculo de acordo com os requisitos de uma vaga, para melhorar a leitura por sistemas de recrutamento (ATS). Esta p\xE1gina explica quais dados usamos, para qu\xEA e como voc\xEA controla esses dados, de acordo com a Lei Geral de Prote\xE7\xE3o de Dados (LGPD).</p>
+<h2>1. Dados que coletamos</h2>
+<ul>
+<li><strong>Conta Google:</strong> nome e e-mail, usados s\xF3 para identificar sua conta, guardar seus cr\xE9ditos e seus CVs. N\xE3o acessamos sua senha, seus contatos nem seu Gmail.</li>
+<li><strong>Seu CV:</strong> o conte\xFAdo do curr\xEDculo que voc\xEA envia (experi\xEAncias, forma\xE7\xE3o, compet\xEAncias, contatos que estiverem nele).</li>
+<li><strong>Texto da vaga:</strong> quando voc\xEA clica em "Adaptar", a extens\xE3o l\xEA o texto da vaga aberta no LinkedIn ou na Gupy. Ela n\xE3o l\xEA outras p\xE1ginas nem seu hist\xF3rico de navega\xE7\xE3o.</li>
+<li><strong>CVs adaptados:</strong> cada CV gerado, com t\xEDtulo, empresa e link da vaga, para formar o seu hist\xF3rico.</li>
+<li><strong>Uso e pagamentos:</strong> quantidade de adapta\xE7\xF5es, cr\xE9ditos comprados e o n\xFAmero do pagamento no Mercado Pago. N\xE3o recebemos nem guardamos dados de cart\xE3o: o pagamento \xE9 feito inteiramente no site do Mercado Pago.</li>
+</ul>
+<h2>2. Para que usamos</h2>
+<ul>
+<li>Gerar a vers\xE3o adaptada do seu CV para a vaga escolhida.</li>
+<li>Guardar seu CV e seu hist\xF3rico para voc\xEA n\xE3o precisar enviar de novo.</li>
+<li>Controlar seus cr\xE9ditos e confirmar seus pagamentos.</li>
+</ul>
+<p>N\xE3o vendemos seus dados, n\xE3o usamos para publicidade e n\xE3o compartilhamos com recrutadores ou empresas.</p>
+<h2>3. Com quem compartilhamos</h2>
+<ul>
+<li><strong>Anthropic</strong> (modelo de IA Claude): recebe o texto do seu CV e da vaga apenas para gerar a adapta\xE7\xE3o. Pelo contrato da API, esses dados n\xE3o s\xE3o usados para treinar modelos.</li>
+<li><strong>Supabase</strong>: hospeda nosso servidor e banco de dados, onde ficam sua conta, seu CV e seu hist\xF3rico.</li>
+<li><strong>Mercado Pago</strong>: processa os pagamentos.</li>
+<li><strong>Google</strong>: faz o login da sua conta.</li>
+</ul>
+<h2>4. Por quanto tempo guardamos</h2>
+<p>Seu CV e seus CVs adaptados ficam guardados at\xE9 voc\xEA apag\xE1-los. Registros de cr\xE9ditos e pagamentos s\xE3o mantidos pelo prazo exigido pela legisla\xE7\xE3o fiscal.</p>
+<h2>5. Seus direitos e como apagar seus dados</h2>
+<ul>
+<li>Nas op\xE7\xF5es da extens\xE3o voc\xEA pode ver, corrigir e remover cada CV adaptado.</li>
+<li>O bot\xE3o <strong>"Apagar meus dados"</strong>, nas op\xE7\xF5es da extens\xE3o, apaga seu CV e todo o conte\xFAdo do seu hist\xF3rico do nosso servidor.</li>
+<li>Ao clicar em "Sair", o CV e o hist\xF3rico tamb\xE9m s\xE3o apagados deste navegador.</li>
+<li>Para pedir uma c\xF3pia dos seus dados, a exclus\xE3o da conta ou tirar d\xFAvidas, use o e-mail de contato mostrado na p\xE1gina da extens\xE3o na Chrome Web Store.</li>
+</ul>
+<h2>6. Seguran\xE7a</h2>
+<p>A comunica\xE7\xE3o \xE9 sempre criptografada (HTTPS). As chaves de acesso \xE0 IA e ao pagamento ficam s\xF3 no servidor, nunca na extens\xE3o. Cada pessoa s\xF3 acessa os pr\xF3prios dados.</p>
+<h2>7. Mudan\xE7as</h2>
+<p>Se esta pol\xEDtica mudar, a data no topo ser\xE1 atualizada e mudan\xE7as importantes ser\xE3o avisadas na extens\xE3o.</p>
+</main></body></html>`;
 
 // node_modules/@anthropic-ai/sdk/client.mjs
 init_tslib();

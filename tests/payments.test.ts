@@ -26,6 +26,7 @@ function deps(payment: any) {
     listHistory: async () => [],
     getHistory: async () => null,
     hideHistory: async () => {},
+    deleteData: async () => {},
     adaptLlm: () => ({ llm: new MockProvider(), usage: () => ({ model: "mock" }) }),
     importLlm: () => new MockProvider(),
     addPurchaseCredits: async (_u, c, ref) => { if (!state.paid.has(ref)) { state.paid.add(ref); state.balance += c; } return state.balance; },

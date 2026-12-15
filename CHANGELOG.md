@@ -3,6 +3,13 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.12.0 — 15/12/2026
+- Preparação para a Chrome Web Store: pacote próprio para a loja (`cv-adapter-chrome-loja-vX.Y.Z.zip`, sem o campo "key"), textos, justificativas e imagens em `store/`, guia em `store/GUIA-CHROME-WEB-STORE.md`.
+- Pipe envia e publica cada tag na loja automaticamente, quando as credenciais da loja estiverem configuradas.
+- Política de privacidade pública em `/functions/v1/api/privacidade`, com link nas opções.
+- Botão "Apagar meus dados" nas opções: apaga o CV e o conteúdo do histórico do servidor (saldo e compras ficam).
+- Se existir `extension-key.store.pub`, a versão carregada como pasta usa o mesmo ID da loja.
+
 ## 0.11.3 — 15/12/2026
 - Assinatura do aviso do Mercado Pago aceita o horário em milissegundos (antes só em segundos, o que podia recusar avisos verdadeiros).
 - Logs mais claros no webhook: avisa quando os pagamentos estão desligados ou a assinatura não confere. Espaços em volta das chaves MP_* são ignorados.

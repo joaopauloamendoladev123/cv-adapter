@@ -13,6 +13,7 @@ export interface Deps {
   listHistory(userId: string, limit: number): Promise<any[]>;
   getHistory(userId: string, id: string): Promise<any | null>;
   hideHistory(userId: string, id: string): Promise<void>;
+  deleteData(userId: string): Promise<void>;
   adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
   importLlm(): LlmProvider;
   payments?: {
