@@ -1,0 +1,82 @@
+# Testes em todo push/PR; deploy automático em produção (Supabase) a cada push na main;
+# release com os pacotes da extensão a cada tag vX.Y.Z.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run server:build
+
+  deploy:
+    # Produção: banco (migrações) + função "api" no Supabase.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run server:build
+      - name: Vincular projeto
+        working-directory: server
+        run: npx supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Migrações do banco
+        working-directory: server
+        run: npx supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+      - name: Função api
+        working-directory: server
+        run: npx supabase functions deploy api --use-api --yes
+
+  extension:
+    # Gera a extensão ligada ao Supabase de produção e guarda os zips.
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:cloud
+      - name: Empacotar
+        run: |
+          V=$(node -p "require('./package.json').version")
+          (cd dist/chrome && zip -qr "../../cv-adapter-chrome-v$V.zip" .)
+          (cd dist/firefox && zip -qr "../../cv-adapter-firefox-v$V.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extensao
+          path: cv-adapter-*.zip
+      - name: Release da versão
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: cv-adapter-*.zip
+          body_path: CHANGELOG.md
