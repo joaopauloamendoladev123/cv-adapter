@@ -3,6 +3,7 @@ import { cloud } from "../core/cloud/api";
 import { currentSession, signIn, signOut } from "../core/cloud/auth";
 import { extractText } from "../core/import/extract";
 import { PROVIDERS } from "../core/llm/registry";
+import { brl, PACKS } from "../core/packs";
 import { store } from "../core/storage/store";
 import type { CV } from "../core/types";
 import { APP_VERSION } from "../version";
@@ -93,9 +94,45 @@ async function refreshAccount() {
   } else {
     $("balanceNum").textContent = String(r.balance);
     $("chipCredits").textContent = `${r.balance} ${r.balance === 1 ? "crédito" : "créditos"}`;
-    $("balanceNote").textContent = r.balance > 0 ? "Cada adaptação usa 1 crédito. Se der erro, o crédito volta." : "Seus créditos acabaram. Em breve: pacotes para comprar mais.";
+    $("balanceNote").textContent = r.balance > 0 ? "Cada adaptação usa 1 crédito. Se der erro, o crédito volta." : "Seus créditos acabaram. Escolha um pacote abaixo.";
+  }
+  $("buyBox").hidden = !!r.unlimited;
+}
+
+function renderPacks() {
+  const box = $("packs");
+  box.replaceChildren();
+  const unit10 = PACKS[0].price / PACKS[0].credits;
+  for (const p of PACKS) {
+    const b = document.createElement("button");
+    b.className = "pack";
+    const name = document.createElement("strong"); name.textContent = `${p.credits} adaptações`;
+    const price = document.createElement("span"); price.className = "price"; price.textContent = brl(p.price);
+    const unit = document.createElement("span"); unit.className = "muted small"; unit.textContent = `${brl(p.price / p.credits)} por adaptação`;
+    b.append(name, price, unit);
+    if (p.price / p.credits < unit10 - 0.001) {
+      const best = document.createElement("span"); best.className = "best";
+      best.textContent = `Economize ${Math.round((1 - p.price / p.credits / unit10) * 100)}%`;
+      b.prepend(best);
+    }
+    b.addEventListener("click", () => buy(p.id, b));
+    box.append(b);
   }
 }
+
+async function buy(pack: string, btn: HTMLButtonElement) {
+  $("accountMsg").textContent = "";
+  btn.disabled = true;
+  try {
+    const { url } = await cloud.checkout(pack);
+    await api.tabs.create({ url });
+  } catch (e) {
+    $("accountMsg").textContent = `Não consegui abrir o pagamento: ${(e as Error).message}`;
+  } finally { btn.disabled = false; }
+}
+
+$("refreshBal").addEventListener("click", () => refreshAccount());
+renderPacks();
 
 $("login").addEventListener("click", async () => {
   try { await signIn(); } catch (e) { $("accountMsg").textContent = `Erro no login: ${(e as Error).message}`; return; }

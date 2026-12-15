@@ -122,7 +122,13 @@ $("adapt").addEventListener("click", async () => {
   const r: any = await api.runtime.sendMessage({ type: "adapt", job });
   setBusy(false, "Adaptar novamente");
   if (!r?.ok) {
-    $("error").textContent = r?.code === "no_credits" ? "Seus créditos acabaram. Compre um pacote nas configurações da extensão." : r?.error ?? "Erro desconhecido";
+    if (r?.code === "no_credits") {
+      $("error").textContent = "Seus créditos acabaram. ";
+      const a = document.createElement("a");
+      a.href = "#"; a.textContent = "Comprar mais adaptações";
+      a.addEventListener("click", (e) => { e.preventDefault(); api.runtime.openOptionsPage(); });
+      $("error").append(a);
+    } else $("error").textContent = r?.error ?? "Erro desconhecido";
     return;
   }
   if (r.unlimited || typeof r.balance === "number") showCredits(r);

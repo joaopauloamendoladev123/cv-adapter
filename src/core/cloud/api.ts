@@ -24,4 +24,5 @@ export const cloud = {
   getCv: () => call<{ cv: CV | null }>("cv"),
   saveCv: (cv: CV) => call<{ ok: true }>("cv", { cv }),
   importCv: (text: string) => call<{ cv: CV }>("import-cv", { text }),
+  checkout: (pack: string) => call<{ url: string }>("checkout", { pack }),
 };

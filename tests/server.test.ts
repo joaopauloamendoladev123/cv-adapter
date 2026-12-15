@@ -4,7 +4,7 @@ import { MockProvider } from "../src/core/llm/providers/mock";
 import { SAMPLE_CV } from "../src/options/sample";
 
 function fakeDeps(start = 3, opts: { failLlm?: boolean } = {}) {
-  const state = { balance: start, logs: [] as any[], imports: 0, cv: undefined as any };
+  const state = { balance: start, logs: [] as any[], imports: 0, cv: undefined as any, paid: new Set<string>() };
   const deps: Deps = {
     getUserId: async (t) => (t === "good" ? "u1" : null),
     getBalance: async () => state.balance,
@@ -12,6 +12,10 @@ function fakeDeps(start = 3, opts: { failLlm?: boolean } = {}) {
     refundCredit: async () => ++state.balance,
     registerImport: async (_u, lim) => { if (state.imports >= lim) throw new Error("import_limit"); return lim - ++state.imports; },
     logAdaptation: async (r) => void state.logs.push(r),
+    addPurchaseCredits: async (_u, credits, ref) => {
+      if (!state.paid.has(ref)) { state.paid.add(ref); state.balance += credits; }
+      return state.balance;
+    },
     getCv: async () => state.cv ?? null,
     saveCv: async (_u, cv) => void (state.cv = cv),
     adaptLlm: () => ({ llm: opts.failLlm ? { id: "x", complete: async () => "não é json" } : new MockProvider(), usage: () => ({ model: "mock" }) }),

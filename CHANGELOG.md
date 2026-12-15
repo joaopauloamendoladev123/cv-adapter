@@ -3,6 +3,12 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.10.0 — 15/12/2026
+- Compra de créditos pelo Mercado Pago (Pix ou cartão): pacotes de 10 adaptações por R$ 12,90 e 30 por R$ 34,90, na tela de opções.
+- Quando os créditos acabam, o popup mostra um link direto para comprar.
+- O servidor confere a assinatura de cada aviso do Mercado Pago e só credita pagamentos aprovados, em reais e no valor do pacote. Cada pagamento credita uma única vez, mesmo que o aviso chegue repetido.
+- Deploy da função passa a usar --no-verify-jwt (o aviso do Mercado Pago não tem login; a função continua exigindo login nas outras rotas).
+
 ## 0.9.0 — 15/12/2026
 - Número de versão visível na extensão e no servidor, com aviso quando estão diferentes.
 - CV mestre guardado na sua conta: volta sozinho ao entrar em outro navegador ou reinstalar; sai do navegador ao clicar em Sair.

@@ -10,6 +10,6 @@ function run(cmd, cwd = ".") {
 
 run("npm run server:build");
 run("npx supabase db push --remote", "server");
-run("npx supabase functions deploy api --use-api", "server");
+run("npx supabase functions deploy api --use-api --no-verify-jwt", "server");
 run("node scripts/build.mjs --cloud");
 console.log("\n✔ Pronto. Recarregue a extensão em brave://extensions (botão ↻).");

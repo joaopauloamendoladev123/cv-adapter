@@ -1,9 +1,9 @@
 // Supabase Edge Function "api": rotas GET /credits, GET|POST /cv, POST /adapt e POST /import-cv.
 // Segredos (supabase secrets set ...): ANTHROPIC_API_KEY, ADAPT_MODEL (padrão claude-sonnet-5-5),
-// IMPORT_MODEL (padrão claude-haiku-5-5). SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já vêm do ambiente.
+// IMPORT_MODEL (padrão claude-haiku-5-5), MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET (Mercado Pago). SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já vêm do ambiente.
 import { createClient } from "npm:@supabase/supabase-js@2";
 // @deno-types="./app.d.ts"
-import { AnthropicProvider, handle, type Deps } from "./app.js";
+import { AnthropicProvider, handle, mercadoPagoClient, type Deps } from "./app.js";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -11,6 +11,10 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
 const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
 const ADAPT_MODEL = Deno.env.get("ADAPT_MODEL") ?? "claude-sonnet-5-5";
 const IMPORT_MODEL = Deno.env.get("IMPORT_MODEL") ?? "claude-haiku-5-5";
+// Mercado Pago: sem MP_ACCESS_TOKEN a venda fica desligada (a extensão avisa).
+const MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
+const MP_WEBHOOK_SECRET = Deno.env.get("MP_WEBHOOK_SECRET") ?? "";
+const mp = MP_ACCESS_TOKEN ? mercadoPagoClient(MP_ACCESS_TOKEN) : undefined;
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await admin.rpc(fn, args);
@@ -39,6 +43,12 @@ const deps: Deps = {
   async saveCv(userId, cv) {
     const { error } = await admin.from("cv_profiles").upsert({ user_id: userId, cv, updated_at: new Date().toISOString() });
     if (error) throw new Error(`cv: ${error.message}`);
+  },
+  addPurchaseCredits: (u, credits, paymentId) => rpc<number>("add_purchase_credits", { p_user: u, p_credits: credits, p_payment_id: paymentId }),
+  payments: mp && {
+    ...mp,
+    webhookSecret: MP_WEBHOOK_SECRET,
+    baseUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/api`,
   },
   async logAdaptation({ userId, jobUrl, status, usage }) {
     await admin.from("adaptations").insert({

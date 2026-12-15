@@ -5,6 +5,8 @@ import { structureCv } from "../core/import/structure";
 import type { LlmProvider } from "../core/llm/provider";
 import type { CV, JobPosting } from "../core/types";
 import { APP_VERSION } from "../version";
+import { findPack, PACKS } from "../core/packs";
+import { creditableFrom, makeReference, validSignature } from "./mercadopago";
 
 export interface Usage { model: string; input_tokens?: number; output_tokens?: number }
 
@@ -24,13 +26,22 @@ export interface Deps {
   /** Cria o provedor de IA e devolve uma função para ler o uso da última chamada. */
   adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
   importLlm(): LlmProvider;
+  /** Pagamentos (ausente = venda desligada). */
+  payments?: {
+    createPreference(body: unknown): Promise<{ id: string; init_point: string }>;
+    getPayment(id: string): Promise<any>;
+    webhookSecret: string;
+    /** URL pública desta função, ex.: https://<ref>.supabase.co/functions/v1/api */
+    baseUrl: string;
+  };
+  addPurchaseCredits(userId: string, credits: number, paymentId: string): Promise<number>;
 }
 
 export const LIMITS = { cvBytes: 60_000, jobChars: 20_000, importChars: 40_000, importsPerDay: 10 };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type",
+  "Access-Control-Allow-Headers": "authorization, content-type, apikey",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 /** Converte o saldo do banco para a resposta: -1 = admin ilimitado. */
@@ -50,6 +61,12 @@ async function route(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
 
+  // Rotas públicas do Mercado Pago (sem login): webhook assinado e página de retorno.
+  if (route === "mp-webhook") return mpWebhook(req, deps);
+  if (route === "mp-return") {
+    return new Response(RETURN_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  }
+
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Faça login para continuar." });
@@ -60,6 +77,22 @@ async function route(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body: any;
   try { body = await req.json(); } catch { return json(400, { error: "bad_request", message: "JSON inválido." }); }
+
+  if (route === "checkout") {
+    const pack = findPack(body?.pack);
+    if (!pack) return json(400, { error: "bad_request", message: "Pacote inválido." });
+    if (!deps.payments) return json(503, { error: "payments_off", message: "Pagamentos ainda não estão ativos." });
+    const base = deps.payments.baseUrl;
+    const pref = await deps.payments.createPreference({
+      items: [{ id: pack.id, title: pack.title, quantity: 1, unit_price: pack.price, currency_id: "BRL" }],
+      external_reference: makeReference(userId, pack),
+      notification_url: `${base}/mp-webhook`,
+      back_urls: { success: `${base}/mp-return`, pending: `${base}/mp-return`, failure: `${base}/mp-return` },
+      auto_return: "approved",
+      statement_descriptor: "CV ADAPTER",
+    });
+    return json(200, { url: pref.init_point });
+  }
 
   if (route === "cv") {
     const cv = body?.cv as CV | undefined;
@@ -103,4 +136,37 @@ async function route(req: Request, deps: Deps): Promise<Response> {
     }
   }
   return json(404, { error: "not_found" });
+}
+
+export { PACKS };
+
+const RETURN_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>CV Adapter</title></head>
+<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#f6f7fb;color:#0f172a">
+<div style="background:#fff;padding:32px 40px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.08);text-align:center;max-width:420px">
+<h1 style="font-size:20px;margin:0 0 8px">Pagamento recebido</h1>
+<p style="color:#64748b;margin:0">Assim que o Mercado Pago aprovar, seus créditos aparecem na extensão (Pix costuma ser na hora). Pode fechar esta aba.</p>
+</div></body></html>`;
+
+/** Webhook do Mercado Pago: valida a assinatura, consulta o pagamento e credita uma única vez. */
+async function mpWebhook(req: Request, deps: Deps): Promise<Response> {
+  if (req.method !== "POST" || !deps.payments) return json(200, { ignored: true });
+  const url = new URL(req.url);
+  let body: any = {};
+  try { body = await req.json(); } catch { /* corpo vazio */ }
+  const type = url.searchParams.get("type") ?? url.searchParams.get("topic") ?? body?.type;
+  const dataId = url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? body?.data?.id;
+  const ok = await validSignature({
+    xSignature: req.headers.get("x-signature"),
+    xRequestId: req.headers.get("x-request-id"),
+    dataId: url.searchParams.get("data.id") ?? (body?.data?.id != null ? String(body.data.id) : undefined),
+    secret: deps.payments.webhookSecret,
+  });
+  if (!ok) return json(401, { error: "bad_signature" });
+  if (type !== "payment" || !dataId) return json(200, { ignored: true });
+  // O corpo é só um aviso; a verdade é o pagamento consultado na API.
+  const payment = await deps.payments.getPayment(String(dataId));
+  const c = creditableFrom(payment);
+  if (!c) return json(200, { credited: false, status: payment?.status });
+  const balance = await deps.addPurchaseCredits(c.userId, c.credits, c.paymentId);
+  return json(200, { credited: true, balance });
 }

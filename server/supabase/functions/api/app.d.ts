@@ -12,9 +12,20 @@ export interface Deps {
   logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage }): Promise<void>;
   adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
   importLlm(): LlmProvider;
+  payments?: {
+    createPreference(body: unknown): Promise<{ id: string; init_point: string }>;
+    getPayment(id: string): Promise<any>;
+    webhookSecret: string;
+    baseUrl: string;
+  };
+  addPurchaseCredits(userId: string, credits: number, paymentId: string): Promise<number>;
 }
 export declare const LIMITS: { cvBytes: number; jobChars: number; importChars: number; importsPerDay: number };
 export declare const APP_VERSION: string;
+export declare function mercadoPagoClient(accessToken: string, fetchFn?: typeof fetch): {
+  createPreference(body: unknown): Promise<{ id: string; init_point: string }>;
+  getPayment(id: string): Promise<any>;
+};
 export declare function handle(req: Request, deps: Deps): Promise<Response>;
 export declare class AnthropicProvider implements LlmProvider {
   readonly id: "anthropic";

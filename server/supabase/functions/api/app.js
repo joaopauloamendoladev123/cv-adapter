@@ -1360,7 +1360,7 @@ var node_browser_exports2 = {};
 __export(node_browser_exports2, {
   buffer: () => buffer,
   child_process: () => child_process,
-  crypto: () => crypto,
+  crypto: () => crypto2,
   events: () => events,
   fs: () => fs,
   os: () => os,
@@ -1379,13 +1379,13 @@ function unavailable(module) {
     }
   });
 }
-var buffer, child_process, crypto, events, fs, os, path2, readline, stream, util, worker_threads;
+var buffer, child_process, crypto2, events, fs, os, path2, readline, stream, util, worker_threads;
 var init_node_browser2 = __esm({
   "node_modules/@anthropic-ai/sdk/internal/node.browser.mjs"() {
     init_error();
     buffer = /* @__PURE__ */ unavailable("buffer");
     child_process = /* @__PURE__ */ unavailable("child_process");
-    crypto = /* @__PURE__ */ unavailable("crypto");
+    crypto2 = /* @__PURE__ */ unavailable("crypto");
     events = /* @__PURE__ */ unavailable("events");
     fs = /* @__PURE__ */ unavailable("fs");
     os = /* @__PURE__ */ unavailable("os");
@@ -1721,13 +1721,88 @@ async function structureCv(text, llm) {
 }
 
 // src/version.ts
-var APP_VERSION = "0.9.0";
+var APP_VERSION = "0.10.0";
+
+// src/core/packs.ts
+var PACKS = [
+  { id: "p10", credits: 10, price: 12.9, title: "10 adapta\xE7\xF5es de CV" },
+  { id: "p30", credits: 30, price: 34.9, title: "30 adapta\xE7\xF5es de CV" }
+];
+var findPack = (id) => PACKS.find((p) => p.id === id);
+
+// src/server/mercadopago.ts
+var enc = new TextEncoder();
+async function hmacHex(secret, msg) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
+  return [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+function buildManifest(dataId, requestId, ts) {
+  const parts = [];
+  if (dataId) parts.push(`id:${/^[a-z0-9]+$/i.test(dataId) ? dataId.toLowerCase() : dataId}`);
+  if (requestId) parts.push(`request-id:${requestId}`);
+  parts.push(`ts:${ts}`);
+  return parts.join(";") + ";";
+}
+async function validSignature(opts) {
+  const header = opts.xSignature?.trim();
+  if (!header || !opts.secret) return false;
+  let ts;
+  let v1;
+  for (const part of header.split(",")) {
+    const [k, ...rest] = part.split("=");
+    const key = k?.trim().toLowerCase();
+    const val = rest.join("=").trim();
+    if (key === "ts") ts = val;
+    if (key === "v1") v1 = val;
+  }
+  if (!ts || !/^\d+$/.test(ts) || !v1) return false;
+  if (Math.abs((opts.now ?? Date.now()) - Number(ts) * 1e3) > 3e5) return false;
+  const expected = await hmacHex(opts.secret, buildManifest(opts.dataId?.trim() || void 0, opts.xRequestId?.trim() || void 0, ts));
+  return safeEqual(expected, v1.toLowerCase());
+}
+var makeReference = (userId, pack) => `${userId}|${pack.id}`;
+function parseReference(ref) {
+  if (typeof ref !== "string") return void 0;
+  const [userId, packId] = ref.split("|");
+  const pack = findPack(packId);
+  if (!pack || !/^[0-9a-f-]{36}$/i.test(userId ?? "")) return void 0;
+  return { userId, pack };
+}
+function creditableFrom(payment) {
+  if (payment?.status !== "approved" || payment?.currency_id !== "BRL") return void 0;
+  const ref = parseReference(payment.external_reference);
+  if (!ref) return void 0;
+  if (Number(payment.transaction_amount) + 1e-3 < ref.pack.price) return void 0;
+  return { userId: ref.userId, credits: ref.pack.credits, paymentId: `mp:${payment.id}` };
+}
+function mercadoPagoClient(accessToken, fetchFn = fetch) {
+  const call = async (path3, init) => {
+    const res = await fetchFn(`https://api.mercadopago.com${path3}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", ...init?.headers ?? {} }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`Mercado Pago ${res.status}: ${data?.message ?? "erro"}`);
+    return data;
+  };
+  return {
+    createPreference: (body) => call("/checkout/preferences", { method: "POST", body: JSON.stringify(body), headers: { "X-Idempotency-Key": crypto.randomUUID() } }),
+    getPayment: (id) => call(`/v1/payments/${encodeURIComponent(id)}`)
+  };
+}
 
 // src/server/handler.ts
 var LIMITS = { cvBytes: 6e4, jobChars: 2e4, importChars: 4e4, importsPerDay: 10 };
 var CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type",
+  "Access-Control-Allow-Headers": "authorization, content-type, apikey",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
 };
 var credit = (balance) => balance < 0 ? { balance: null, unlimited: true } : { balance, unlimited: false };
@@ -1743,6 +1818,10 @@ async function handle(req, deps) {
 async function route(req, deps) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const route2 = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+  if (route2 === "mp-webhook") return mpWebhook(req, deps);
+  if (route2 === "mp-return") {
+    return new Response(RETURN_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  }
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Fa\xE7a login para continuar." });
@@ -1754,6 +1833,21 @@ async function route(req, deps) {
     body = await req.json();
   } catch {
     return json(400, { error: "bad_request", message: "JSON inv\xE1lido." });
+  }
+  if (route2 === "checkout") {
+    const pack = findPack(body?.pack);
+    if (!pack) return json(400, { error: "bad_request", message: "Pacote inv\xE1lido." });
+    if (!deps.payments) return json(503, { error: "payments_off", message: "Pagamentos ainda n\xE3o est\xE3o ativos." });
+    const base = deps.payments.baseUrl;
+    const pref = await deps.payments.createPreference({
+      items: [{ id: pack.id, title: pack.title, quantity: 1, unit_price: pack.price, currency_id: "BRL" }],
+      external_reference: makeReference(userId, pack),
+      notification_url: `${base}/mp-webhook`,
+      back_urls: { success: `${base}/mp-return`, pending: `${base}/mp-return`, failure: `${base}/mp-return` },
+      auto_return: "approved",
+      statement_descriptor: "CV ADAPTER"
+    });
+    return json(200, { url: pref.init_point });
   }
   if (route2 === "cv") {
     const cv = body?.cv;
@@ -1801,6 +1895,36 @@ async function route(req, deps) {
     }
   }
   return json(404, { error: "not_found" });
+}
+var RETURN_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>CV Adapter</title></head>
+<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#f6f7fb;color:#0f172a">
+<div style="background:#fff;padding:32px 40px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.08);text-align:center;max-width:420px">
+<h1 style="font-size:20px;margin:0 0 8px">Pagamento recebido</h1>
+<p style="color:#64748b;margin:0">Assim que o Mercado Pago aprovar, seus cr\xE9ditos aparecem na extens\xE3o (Pix costuma ser na hora). Pode fechar esta aba.</p>
+</div></body></html>`;
+async function mpWebhook(req, deps) {
+  if (req.method !== "POST" || !deps.payments) return json(200, { ignored: true });
+  const url = new URL(req.url);
+  let body = {};
+  try {
+    body = await req.json();
+  } catch {
+  }
+  const type = url.searchParams.get("type") ?? url.searchParams.get("topic") ?? body?.type;
+  const dataId = url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? body?.data?.id;
+  const ok = await validSignature({
+    xSignature: req.headers.get("x-signature"),
+    xRequestId: req.headers.get("x-request-id"),
+    dataId: url.searchParams.get("data.id") ?? (body?.data?.id != null ? String(body.data.id) : void 0),
+    secret: deps.payments.webhookSecret
+  });
+  if (!ok) return json(401, { error: "bad_signature" });
+  if (type !== "payment" || !dataId) return json(200, { ignored: true });
+  const payment = await deps.payments.getPayment(String(dataId));
+  const c = creditableFrom(payment);
+  if (!c) return json(200, { credited: false, status: payment?.status });
+  const balance = await deps.addPurchaseCredits(c.userId, c.credits, c.paymentId);
+  return json(200, { credited: true, balance });
 }
 
 // node_modules/@anthropic-ai/sdk/client.mjs
@@ -7501,13 +7625,13 @@ init_error();
 
 // node_modules/@anthropic-ai/sdk/internal/utils/uuid.mjs
 var uuid4 = function() {
-  const { crypto: crypto2 } = globalThis;
-  if (crypto2?.randomUUID) {
-    uuid4 = crypto2.randomUUID.bind(crypto2);
-    return crypto2.randomUUID();
+  const { crypto: crypto3 } = globalThis;
+  if (crypto3?.randomUUID) {
+    uuid4 = crypto3.randomUUID.bind(crypto3);
+    return crypto3.randomUUID();
   }
   const u8 = new Uint8Array(1);
-  const randomByte = crypto2 ? () => crypto2.getRandomValues(u8)[0] : () => Math.random() * 255 & 255;
+  const randomByte = crypto3 ? () => crypto3.getRandomValues(u8)[0] : () => Math.random() * 255 & 255;
   return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ randomByte() & 15 >> +c / 4).toString(16));
 };
 
@@ -32729,5 +32853,6 @@ export {
   APP_VERSION,
   AnthropicProvider,
   LIMITS,
-  handle
+  handle,
+  mercadoPagoClient
 };

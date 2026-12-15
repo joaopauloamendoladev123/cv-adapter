@@ -49,7 +49,7 @@ jobs:
         run: npx supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
       - name: Função api
         working-directory: server
-        run: npx supabase functions deploy api --use-api --yes
+        run: npx supabase functions deploy api --use-api --no-verify-jwt --yes
 
   extension:
     # Gera a extensão ligada ao Supabase de produção e guarda os zips.
