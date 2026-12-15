@@ -5,7 +5,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-in">
-      <div class="brand"><img src="../icons/icon-48.png" alt=""><div>CV Adapter<small>Seu CV sob medida para cada vaga</small></div></div>
+      <div class="brand"><img src="../icons/icon-48.png" alt=""><div>CV Adapter <span id="ver" class="ver"></span><small>Seu CV sob medida para cada vaga</small></div></div>
       <div id="accountChip" class="account-chip" hidden>
         <span id="avatar" class="avatar"></span>
         <span id="chipEmail" class="chip-email"></span>
@@ -88,7 +88,8 @@
       <div class="row-end"><span class="status save-status"></span><button class="btn btn-primary save">Salvar</button></div>
     </section>
 
-    <footer class="muted small">Seu CV fica guardado neste navegador e na sua conta, para você não precisar enviar de novo. Ao adaptar, o texto do CV e da vaga é enviado ao serviço de IA apenas para gerar a nova versão.</footer>
+    <div id="verWarn" class="alert alert-warn" hidden></div>
+    <footer class="muted small">Seu CV fica guardado neste navegador e na sua conta, para você não precisar enviar de novo. Ao adaptar, o texto do CV e da vaga é enviado ao serviço de IA apenas para gerar a nova versão.<br><span id="verLine"></span></footer>
   </main>
   <script type="module" src="options.js"></script>
 </body>

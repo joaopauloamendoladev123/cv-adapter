@@ -1720,6 +1720,9 @@ async function structureCv(text, llm) {
   return cv;
 }
 
+// src/version.ts
+var APP_VERSION = "0.9.0";
+
 // src/server/handler.ts
 var LIMITS = { cvBytes: 6e4, jobChars: 2e4, importChars: 4e4, importsPerDay: 10 };
 var CORS = {
@@ -1728,7 +1731,7 @@ var CORS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
 };
 var credit = (balance) => balance < 0 ? { balance: null, unlimited: true } : { balance, unlimited: false };
-var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS } });
+var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "X-App-Version": APP_VERSION, ...CORS } });
 async function handle(req, deps) {
   try {
     return await route(req, deps);
@@ -1743,7 +1746,7 @@ async function route(req, deps) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Fa\xE7a login para continuar." });
-  if (route2 === "credits" && req.method === "GET") return json(200, credit(await deps.getBalance(userId)));
+  if (route2 === "credits" && req.method === "GET") return json(200, { ...credit(await deps.getBalance(userId)), serverVersion: APP_VERSION });
   if (route2 === "cv" && req.method === "GET") return json(200, { cv: await deps.getCv(userId) });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body;
@@ -32723,6 +32726,7 @@ var AnthropicProvider = class {
   }
 };
 export {
+  APP_VERSION,
   AnthropicProvider,
   LIMITS,
   handle

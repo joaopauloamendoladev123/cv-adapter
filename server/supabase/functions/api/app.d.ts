@@ -14,6 +14,7 @@ export interface Deps {
   importLlm(): LlmProvider;
 }
 export declare const LIMITS: { cvBytes: number; jobChars: number; importChars: number; importsPerDay: number };
+export declare const APP_VERSION: string;
 export declare function handle(req: Request, deps: Deps): Promise<Response>;
 export declare class AnthropicProvider implements LlmProvider {
   readonly id: "anthropic";

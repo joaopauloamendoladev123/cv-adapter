@@ -4,6 +4,7 @@ import { adaptCv } from "../core/adapt";
 import { structureCv } from "../core/import/structure";
 import type { LlmProvider } from "../core/llm/provider";
 import type { CV, JobPosting } from "../core/types";
+import { APP_VERSION } from "../version";
 
 export interface Usage { model: string; input_tokens?: number; output_tokens?: number }
 
@@ -35,7 +36,7 @@ const CORS = {
 /** Converte o saldo do banco para a resposta: -1 = admin ilimitado. */
 const credit = (balance: number) => (balance < 0 ? { balance: null, unlimited: true } : { balance, unlimited: false });
 const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS } });
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "X-App-Version": APP_VERSION, ...CORS } });
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   try { return await route(req, deps); }
@@ -53,7 +54,7 @@ async function route(req: Request, deps: Deps): Promise<Response> {
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Faça login para continuar." });
 
-  if (route === "credits" && req.method === "GET") return json(200, credit(await deps.getBalance(userId)));
+  if (route === "credits" && req.method === "GET") return json(200, { ...credit(await deps.getBalance(userId)), serverVersion: APP_VERSION });
   if (route === "cv" && req.method === "GET") return json(200, { cv: await deps.getCv(userId) });
 
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });

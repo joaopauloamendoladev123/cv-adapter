@@ -5,6 +5,7 @@ import { extractText } from "../core/import/extract";
 import { PROVIDERS } from "../core/llm/registry";
 import { store } from "../core/storage/store";
 import type { CV } from "../core/types";
+import { APP_VERSION } from "../version";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -81,6 +82,10 @@ async function refreshAccount() {
     return;
   }
   $("chipCredits").hidden = false;
+  $("verLine").textContent = `Extensão v${APP_VERSION} · servidor v${r.serverVersion ?? "?"}`;
+  const mismatch = r.serverVersion && r.serverVersion !== APP_VERSION;
+  $("verWarn").hidden = !mismatch;
+  if (mismatch) $("verWarn").textContent = `Versões diferentes: extensão ${APP_VERSION}, servidor ${r.serverVersion}. Rode "npm run deploy" e recarregue a extensão.`;
   if (r.unlimited) {
     $("balanceNum").textContent = "Ilimitadas";
     $("chipCredits").textContent = "Ilimitado";
@@ -227,4 +232,6 @@ drop.addEventListener("drop", (e) => {
   if (f) importFile(f);
 });
 
+$("ver").textContent = `v${APP_VERSION}`;
+$("verLine").textContent = `Extensão v${APP_VERSION}`;
 load().then(syncCv);

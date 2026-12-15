@@ -36,7 +36,7 @@ describe("servidor", () => {
     const { deps } = fakeDeps();
     deps.getBalance = async () => -1;
     deps.consumeCredit = async () => -1;
-    expect(await (await handle(req("credits"), deps)).json()).toEqual({ balance: null, unlimited: true });
+    expect(await (await handle(req("credits"), deps)).json()).toMatchObject({ balance: null, unlimited: true, serverVersion: expect.any(String) });
     for (let i = 0; i < 5; i++) {
       const r = await handle(req("adapt", { cv: SAMPLE_CV, job }), deps);
       expect(r.status).toBe(200);

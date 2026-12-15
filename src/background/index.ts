@@ -21,7 +21,7 @@ api.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
     return true;
   }
   if (msg?.type === "credits") {
-    cloud.credits().then((r) => sendResponse({ ok: true, balance: r.balance, unlimited: !!r.unlimited })).catch((e) => sendResponse({ ok: false, error: String(e?.message ?? e) }));
+    cloud.credits().then((r) => sendResponse({ ok: true, balance: r.balance, unlimited: !!r.unlimited, serverVersion: r.serverVersion })).catch((e) => sendResponse({ ok: false, error: String(e?.message ?? e) }));
     return true;
   }
   if (msg?.type !== "adapt") return;

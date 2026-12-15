@@ -3,6 +3,7 @@ import { cloud } from "../core/cloud/api";
 import { currentSession } from "../core/cloud/auth";
 import { store } from "../core/storage/store";
 import type { AdaptationResult, JobPosting } from "../core/types";
+import { APP_VERSION } from "../version";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -63,6 +64,12 @@ function showCredits(r: { balance?: number | null; unlimited?: boolean }) {
   el.textContent = `${n} ${n === 1 ? "crédito" : "créditos"}`;
 }
 
+function versionCheck(server?: string) {
+  if (!server || server === APP_VERSION) return;
+  $("verWarn").hidden = false;
+  $("verWarn").textContent = `Versões diferentes: extensão ${APP_VERSION}, servidor ${server}. Rode "npm run deploy" e recarregue a extensão.`;
+}
+
 async function checkSetup() {
   let [cv, settings] = await Promise.all([store.getCv(), store.getSettings()]);
   if (settings.providerId === "cloud" && CLOUD_CONFIGURED) {
@@ -73,7 +80,7 @@ async function checkSetup() {
     if (s && !cv) {
       try { const r = await cloud.getCv(); if (r.cv) { cv = r.cv; await store.setCv(r.cv); } } catch { /* segue sem */ }
     }
-    if (s) api.runtime.sendMessage({ type: "credits" }).then((r: any) => r?.ok && showCredits(r)).catch(() => {});
+    if (s) api.runtime.sendMessage({ type: "credits" }).then((r: any) => { if (r?.ok) { showCredits(r); versionCheck(r.serverVersion); } }).catch(() => {});
   }
   ready.cv = !!cv;
   $("noCv").hidden = ready.cv;
@@ -148,4 +155,5 @@ for (const id of ["options", "goCv", "goLogin"]) {
   });
 }
 
+$("ver").textContent = `v${APP_VERSION}`;
 init();
