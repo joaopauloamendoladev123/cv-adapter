@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "CV Adapter ATS",
+  "version": "0.1.0",
+  "description": "Adapta seu CV aos requisitos da vaga, traduz e converte para o padrão regional (ex.: Europass).",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "https://www.linkedin.com/jobs/*",
+    "https://*.gupy.io/*"
+  ],
+  "action": { "default_popup": "popup/popup.html", "default_title": "Adaptar CV para esta vaga" },
+  "options_ui": { "page": "options/options.html", "open_in_tab": true },
+  "content_scripts": [
+    { "matches": ["https://www.linkedin.com/jobs/*"], "js": ["content/linkedin.js"], "run_at": "document_idle" },
+    { "matches": ["https://*.gupy.io/*"], "js": ["content/gupy.js"], "run_at": "document_idle" }
+  ]
+}
