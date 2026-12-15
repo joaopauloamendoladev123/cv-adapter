@@ -1,0 +1,12 @@
+{
+  "metrics": [
+    { "id": "facts_intact", "label": "Fatos intactos", "kind": "binary" },
+    { "id": "no_invention", "label": "Sem invenção", "kind": "binary" },
+    { "id": "language_ok", "label": "Idioma certo", "kind": "binary" },
+    { "id": "format_ok", "label": "Formato certo", "kind": "binary" },
+    { "id": "json_ok", "label": "JSON válido", "kind": "binary" },
+    { "id": "ats_after", "label": "ATS depois", "kind": "score" },
+    { "id": "ats_gain", "label": "Ganho ATS", "kind": "score" }
+  ],
+  "harness_paths": ["eval/app.ts", "eval/data/cvs.json", "eval/data/jobs.json", "src/core/adapt.ts", "src/core/llm/providers/anthropic.ts"]
+}

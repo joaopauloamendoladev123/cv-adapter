@@ -9,7 +9,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const providerSel = $<HTMLSelectElement>("provider");
 
 const HINTS: Record<string, string> = {
-  anthropic: "Crie a chave em platform.claude.com (Console da Anthropic). O modelo padrão é claude-opus-5-5.",
+  anthropic: "Crie a chave em platform.claude.com (Console da Anthropic). O modelo padrão é claude-sonnet-5-5.",
   openai: "Crie a chave em platform.openai.com e informe o nome do modelo que quer usar.",
   ollama: 'Instale o Ollama, baixe um modelo (ollama pull <modelo>) e inicie com OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*".',
   mock: "Não usa IA: só acrescenta as palavras-chave ausentes, para testar o fluxo.",

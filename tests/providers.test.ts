@@ -49,7 +49,7 @@ describe("Ollama", () => {
 describe("Anthropic", () => {
   it("faz streaming com fallback e devolve o JSON do texto", async () => {
     const events = [
-      { type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } },
+      { type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", model: "claude-sonnet-5-5", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } },
       { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
       { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: '{"cv":{"ok":true}}' } },
       { type: "content_block_stop", index: 0 },
@@ -63,9 +63,20 @@ describe("Anthropic", () => {
     expect(JSON.parse(out)).toEqual({ cv: { ok: true } });
     const [, init] = fetchMock.mock.calls[0];
     const body = JSON.parse(init.body);
-    expect(body).toMatchObject({ model: "claude-opus-5-5", stream: true, fallbacks: "default", output_config: { effort: "medium" } });
+    expect(body).toMatchObject({ model: "claude-sonnet-5-5", stream: true, fallbacks: "default", output_config: { effort: "medium" } });
     const headers = new Headers(init.headers);
     expect(headers.get("anthropic-beta")).toContain("server-side-fallback-2026-07-01");
     expect(headers.get("anthropic-dangerous-direct-browser-access")).toBe("true");
+  });
+});
+
+describe("Anthropic com Haiku", () => {
+  it("não envia fallbacks (o Haiku 5.5 não tem recuo no servidor)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("event: error\ndata: {}\n\n", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await createProvider({ providerId: "anthropic", apiKey: "k", model: "claude-haiku-5-5" }).complete(req).catch(() => {});
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.model).toBe("claude-haiku-5-5");
+    expect(body.fallbacks).toBeUndefined();
   });
 });

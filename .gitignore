@@ -1,3 +1,9 @@
 node_modules/
 dist/
 *.zip
+eval/.build/
+eval/flow/baseline/
+eval/flow/v*/
+eval/flow/report.html
+eval/flow/trajectory/
+eval/flow/blind/

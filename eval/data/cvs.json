@@ -1,0 +1,60 @@
+{
+  "dev-java": {
+    "language": "pt",
+    "basics": { "name": "Carlos Mendes", "headline": "Desenvolvedor Back-end", "email": "carlos.mendes@exemplo.com", "phone": "+55 51 98888-1111", "location": { "city": "Porto Alegre", "country": "Brasil" },
+      "summary": "Desenvolvedor back-end com 7 anos de experiência em Java e Spring, focado em APIs e integração de sistemas financeiros." },
+    "work": [
+      { "company": "FinPay Pagamentos", "position": "Desenvolvedor Java Sênior", "startDate": "2021-02", "location": "Porto Alegre",
+        "highlights": ["Desenvolvi microsserviços em Spring Boot para processamento de pagamentos com 2 milhões de transações por dia", "Implantei mensageria com RabbitMQ entre 8 serviços", "Reduzi em 35% o tempo de resposta da API de conciliação otimizando consultas no PostgreSQL", "Atuei como referência técnica para 4 desenvolvedores plenos"] },
+      { "company": "Sistemas Gaúchos Ltda", "position": "Desenvolvedor Java Pleno", "startDate": "2017-06", "endDate": "2021-01",
+        "highlights": ["Mantive sistema ERP em Java EE e Oracle", "Migrei módulos legados para Spring Boot", "Escrevi testes automatizados com JUnit e Mockito"] }
+    ],
+    "education": [{ "institution": "PUCRS", "degree": "Bacharelado", "field": "Sistemas de Informação", "endDate": "2017" }],
+    "skills": [{ "name": "Tecnologias", "keywords": ["Java", "Spring Boot", "Java EE", "PostgreSQL", "Oracle", "RabbitMQ", "Docker", "Git", "JUnit"] }],
+    "languages": [{ "language": "Português", "cefr": "native" }, { "language": "Inglês", "cefr": "B2" }],
+    "certifications": [{ "name": "Oracle Certified Professional, Java SE 11 Developer", "issuer": "Oracle", "date": "2020" }]
+  },
+  "dados-jr": {
+    "language": "pt",
+    "basics": { "name": "Juliana Rocha", "headline": "Analista de Dados Júnior", "email": "juliana.rocha@exemplo.com", "location": { "city": "Curitiba", "country": "Brasil" },
+      "summary": "Analista de dados em início de carreira, com experiência em SQL, Excel e Power BI para relatórios comerciais." },
+    "work": [
+      { "company": "Varejo Sul S.A.", "position": "Analista de Dados Júnior", "startDate": "2023-03",
+        "highlights": ["Criei 12 dashboards em Power BI para a diretoria comercial", "Automatizei relatórios semanais de vendas com SQL e Excel, economizando 6 horas por semana", "Apoiei a limpeza da base de clientes com 300 mil registros"] },
+      { "company": "Varejo Sul S.A.", "position": "Estagiária de BI", "startDate": "2022-01", "endDate": "2023-02",
+        "highlights": ["Atualizei planilhas de indicadores de lojas", "Escrevi consultas SQL no SQL Server"] }
+    ],
+    "education": [{ "institution": "UTFPR", "degree": "Tecnólogo", "field": "Análise e Desenvolvimento de Sistemas", "endDate": "2022" }],
+    "skills": [{ "name": "Ferramentas", "keywords": ["SQL", "SQL Server", "Power BI", "Excel", "Python básico"] }],
+    "languages": [{ "language": "Português", "cefr": "native" }, { "language": "Inglês", "cefr": "A2" }]
+  },
+  "designer-ux": {
+    "language": "pt",
+    "basics": { "name": "Marina Lopes", "headline": "Designer UX/UI", "email": "marina.lopes@exemplo.com", "location": { "city": "Recife", "country": "Brasil" },
+      "summary": "Designer de produto com 5 anos de experiência em aplicativos móveis, pesquisa com usuários e design systems." },
+    "work": [
+      { "company": "SaúdeApp", "position": "Product Designer", "startDate": "2022-04",
+        "highlights": ["Redesenhei o fluxo de agendamento do app, aumentando a conversão em 18%", "Conduzi 25 entrevistas e testes de usabilidade com pacientes", "Criei e mantenho o design system no Figma usado por 3 squads"] },
+      { "company": "Agência Pixel", "position": "Designer UI", "startDate": "2019-08", "endDate": "2022-03",
+        "highlights": ["Desenhei interfaces web e mobile para 15 clientes", "Produzi protótipos interativos no Figma e Adobe XD"] }
+    ],
+    "education": [{ "institution": "UFPE", "degree": "Bacharelado", "field": "Design", "endDate": "2019" }],
+    "skills": [{ "name": "Design", "keywords": ["Figma", "Adobe XD", "Pesquisa com usuários", "Testes de usabilidade", "Design system", "Prototipação"] }],
+    "languages": [{ "language": "Português", "cefr": "native" }, { "language": "Inglês", "cefr": "C1" }, { "language": "Espanhol", "cefr": "B1" }]
+  },
+  "gerente-projetos": {
+    "language": "pt",
+    "basics": { "name": "Ricardo Alves", "headline": "Gerente de Projetos de TI", "email": "ricardo.alves@exemplo.com", "location": { "city": "São Paulo", "country": "Brasil" },
+      "summary": "Gerente de projetos com 10 anos em TI, liderando implantações de ERP e times ágeis distribuídos." },
+    "work": [
+      { "company": "Consultoria Delta", "position": "Gerente de Projetos", "startDate": "2018-05",
+        "highlights": ["Gerenciei a implantação de SAP S/4HANA em 3 empresas, com orçamento de R$ 12 milhões", "Liderei times de até 20 pessoas no Brasil e em Portugal", "Implantei Scrum em 5 equipes, reduzindo atrasos de entrega em 30%"] },
+      { "company": "Banco Horizonte", "position": "Analista de Projetos", "startDate": "2014-02", "endDate": "2018-04",
+        "highlights": ["Coordenei cronogramas e riscos de projetos de infraestrutura", "Preparei relatórios de status para o comitê executivo"] }
+    ],
+    "education": [{ "institution": "FGV", "degree": "MBA", "field": "Gerenciamento de Projetos", "endDate": "2016" }, { "institution": "Mackenzie", "degree": "Bacharelado", "field": "Engenharia de Produção", "endDate": "2013" }],
+    "skills": [{ "name": "Gestão", "keywords": ["Scrum", "PMBOK", "Gestão de riscos", "Gestão de stakeholders", "Jira", "MS Project", "SAP"] }],
+    "languages": [{ "language": "Português", "cefr": "native" }, { "language": "Inglês", "cefr": "C1" }],
+    "certifications": [{ "name": "PMP", "issuer": "PMI", "date": "2017" }, { "name": "Professional Scrum Master I", "issuer": "Scrum.org", "date": "2019" }]
+  }
+}
