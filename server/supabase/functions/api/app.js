@@ -1723,8 +1723,11 @@ async function structureCv(text, llm) {
 // src/core/history.ts
 var jobRef = (j) => ({ source: j.source, url: j.url, title: j.title, company: j.company, location: j.location });
 
+// src/core/site.ts
+var SITE_URL = "https://joaopauloamendoladev123.github.io/cv-adapter-site";
+
 // src/version.ts
-var APP_VERSION = "0.12.1";
+var APP_VERSION = "0.12.2";
 
 // src/core/packs.ts
 var PACKS = [
@@ -1811,6 +1814,7 @@ var CORS = {
 };
 var credit = (balance) => balance < 0 ? { balance: null, unlimited: true } : { balance, unlimited: false };
 var json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "X-App-Version": APP_VERSION, ...CORS } });
+var PAGES = { sobre: "", about: "", privacidade: "privacidade.html", privacy: "privacidade.html", "mp-return": "pagamento.html" };
 async function handle(req, deps) {
   try {
     return await route(req, deps);
@@ -1823,15 +1827,8 @@ async function route(req, deps) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const route2 = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   if (route2 === "mp-webhook") return mpWebhook(req, deps);
-  if (route2 === "sobre" || route2 === "about") {
-    return new Response(ABOUT_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
-  }
-  if (route2 === "privacidade" || route2 === "privacy") {
-    return new Response(PRIVACY_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
-  }
-  if (route2 === "mp-return") {
-    return new Response(RETURN_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
-  }
+  const page = PAGES[route2 ?? ""];
+  if (page !== void 0) return new Response(null, { status: 302, headers: { Location: `${SITE_URL}/${page}`, ...CORS } });
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Fa\xE7a login para continuar." });
@@ -1859,7 +1856,7 @@ async function route(req, deps) {
       items: [{ id: pack.id, title: pack.title, quantity: 1, unit_price: pack.price, currency_id: "BRL" }],
       external_reference: makeReference(userId, pack),
       notification_url: `${base}/mp-webhook`,
-      back_urls: { success: `${base}/mp-return`, pending: `${base}/mp-return`, failure: `${base}/mp-return` },
+      back_urls: { success: `${SITE_URL}/pagamento.html`, pending: `${SITE_URL}/pagamento.html`, failure: `${SITE_URL}/pagamento.html` },
       auto_return: "approved",
       statement_descriptor: "CV ADAPTER"
     });
@@ -1921,12 +1918,6 @@ async function route(req, deps) {
   }
   return json(404, { error: "not_found" });
 }
-var RETURN_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>CV Adapter</title></head>
-<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#f6f7fb;color:#0f172a">
-<div style="background:#fff;padding:32px 40px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.08);text-align:center;max-width:420px">
-<h1 style="font-size:20px;margin:0 0 8px">Pagamento recebido</h1>
-<p style="color:#64748b;margin:0">Assim que o Mercado Pago aprovar, seus cr\xE9ditos aparecem na extens\xE3o (Pix costuma ser na hora). Pode fechar esta aba.</p>
-</div></body></html>`;
 async function mpWebhook(req, deps) {
   if (req.method !== "POST") return json(200, { ignored: true });
   if (!deps.payments) {
@@ -1964,71 +1955,6 @@ async function mpWebhook(req, deps) {
   const balance = await deps.addPurchaseCredits(c.userId, c.credits, c.paymentId);
   return json(200, { credited: true, balance });
 }
-var PRIVACY_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pol\xEDtica de Privacidade \xB7 CV Adapter ATS</title>
-<style>body{font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#f6f7fb;margin:0}
-main{max-width:760px;margin:40px auto;background:#fff;padding:36px 44px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
-h1{font-size:26px;margin-top:0}h2{font-size:18px;margin-top:28px}li{margin:4px 0}.muted{color:#64748b;font-size:14px}</style></head><body><main>
-<h1>Pol\xEDtica de Privacidade do CV Adapter ATS</h1>
-<p class="muted">\xDAltima atualiza\xE7\xE3o: 15 de dezembro de 2026</p>
-<p>O CV Adapter ATS \xE9 uma extens\xE3o de navegador que reescreve o seu curr\xEDculo de acordo com os requisitos de uma vaga, para melhorar a leitura por sistemas de recrutamento (ATS). Esta p\xE1gina explica quais dados usamos, para qu\xEA e como voc\xEA controla esses dados, de acordo com a Lei Geral de Prote\xE7\xE3o de Dados (LGPD).</p>
-<h2>1. Dados que coletamos</h2>
-<ul>
-<li><strong>Conta Google:</strong> nome e e-mail, usados s\xF3 para identificar sua conta, guardar seus cr\xE9ditos e seus CVs. N\xE3o acessamos sua senha, seus contatos nem seu Gmail.</li>
-<li><strong>Seu CV:</strong> o conte\xFAdo do curr\xEDculo que voc\xEA envia (experi\xEAncias, forma\xE7\xE3o, compet\xEAncias, contatos que estiverem nele).</li>
-<li><strong>Texto da vaga:</strong> quando voc\xEA clica em "Adaptar", a extens\xE3o l\xEA o texto da vaga aberta no LinkedIn ou na Gupy. Ela n\xE3o l\xEA outras p\xE1ginas nem seu hist\xF3rico de navega\xE7\xE3o.</li>
-<li><strong>CVs adaptados:</strong> cada CV gerado, com t\xEDtulo, empresa e link da vaga, para formar o seu hist\xF3rico.</li>
-<li><strong>Uso e pagamentos:</strong> quantidade de adapta\xE7\xF5es, cr\xE9ditos comprados e o n\xFAmero do pagamento no Mercado Pago. N\xE3o recebemos nem guardamos dados de cart\xE3o: o pagamento \xE9 feito inteiramente no site do Mercado Pago.</li>
-</ul>
-<h2>2. Para que usamos</h2>
-<ul>
-<li>Gerar a vers\xE3o adaptada do seu CV para a vaga escolhida.</li>
-<li>Guardar seu CV e seu hist\xF3rico para voc\xEA n\xE3o precisar enviar de novo.</li>
-<li>Controlar seus cr\xE9ditos e confirmar seus pagamentos.</li>
-</ul>
-<p>N\xE3o vendemos seus dados, n\xE3o usamos para publicidade e n\xE3o compartilhamos com recrutadores ou empresas.</p>
-<h2>3. Com quem compartilhamos</h2>
-<ul>
-<li><strong>Anthropic</strong> (modelo de IA Claude): recebe o texto do seu CV e da vaga apenas para gerar a adapta\xE7\xE3o. Pelo contrato da API, esses dados n\xE3o s\xE3o usados para treinar modelos.</li>
-<li><strong>Supabase</strong>: hospeda nosso servidor e banco de dados, onde ficam sua conta, seu CV e seu hist\xF3rico.</li>
-<li><strong>Mercado Pago</strong>: processa os pagamentos.</li>
-<li><strong>Google</strong>: faz o login da sua conta.</li>
-</ul>
-<h2>4. Por quanto tempo guardamos</h2>
-<p>Seu CV e seus CVs adaptados ficam guardados at\xE9 voc\xEA apag\xE1-los. Registros de cr\xE9ditos e pagamentos s\xE3o mantidos pelo prazo exigido pela legisla\xE7\xE3o fiscal.</p>
-<h2>5. Seus direitos e como apagar seus dados</h2>
-<ul>
-<li>Nas op\xE7\xF5es da extens\xE3o voc\xEA pode ver, corrigir e remover cada CV adaptado.</li>
-<li>O bot\xE3o <strong>"Apagar meus dados"</strong>, nas op\xE7\xF5es da extens\xE3o, apaga seu CV e todo o conte\xFAdo do seu hist\xF3rico do nosso servidor.</li>
-<li>Ao clicar em "Sair", o CV e o hist\xF3rico tamb\xE9m s\xE3o apagados deste navegador.</li>
-<li>Para pedir uma c\xF3pia dos seus dados, a exclus\xE3o da conta ou tirar d\xFAvidas, use o e-mail de contato mostrado na p\xE1gina da extens\xE3o na Chrome Web Store.</li>
-</ul>
-<h2>6. Seguran\xE7a</h2>
-<p>A comunica\xE7\xE3o \xE9 sempre criptografada (HTTPS). As chaves de acesso \xE0 IA e ao pagamento ficam s\xF3 no servidor, nunca na extens\xE3o. Cada pessoa s\xF3 acessa os pr\xF3prios dados.</p>
-<h2>7. Mudan\xE7as</h2>
-<p>Se esta pol\xEDtica mudar, a data no topo ser\xE1 atualizada e mudan\xE7as importantes ser\xE3o avisadas na extens\xE3o.</p>
-</main></body></html>`;
-var ABOUT_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CV Adapter ATS \xB7 Seu CV sob medida para cada vaga</title>
-<style>body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#f6f7fb;margin:0}
-header{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:56px 24px;text-align:center}
-header h1{font-size:40px;margin:0 0 10px}header p{font-size:20px;margin:0;opacity:.92}
-main{max-width:760px;margin:-28px auto 40px;background:#fff;padding:32px 44px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
-h2{font-size:20px;margin-top:28px}li{margin:4px 0}a{color:#4f46e5}.muted{color:#64748b;font-size:14px}</style></head><body>
-<header><h1>CV Adapter ATS</h1><p>Seu CV sob medida para cada vaga do LinkedIn e da Gupy</p></header><main>
-<p>O CV Adapter ATS \xE9 uma extens\xE3o para Chrome e Brave que reescreve o seu curr\xEDculo para cada vaga, usando os termos que os sistemas de recrutamento (ATS) procuram. Ela nunca inventa experi\xEAncia: s\xF3 reorganiza e reescreve o que voc\xEA j\xE1 tem.</p>
-<h2>Como funciona</h2>
-<ol><li>Instale a extens\xE3o e entre com sua conta Google.</li><li>Envie seu CV em PDF ou DOCX uma \xFAnica vez.</li><li>Abra uma vaga no LinkedIn ou na Gupy e clique na extens\xE3o.</li><li>Receba o CV adaptado, a pontua\xE7\xE3o ATS antes e depois, e baixe em PDF.</li></ol>
-<h2>Pre\xE7o</h2>
-<p>3 adapta\xE7\xF5es gr\xE1tis ao criar a conta. Depois, pacotes avulsos pagos por Pix ou cart\xE3o no Mercado Pago: 10 adapta\xE7\xF5es por R$ 12,90 ou 30 por R$ 34,90. Sem assinatura. Se uma adapta\xE7\xE3o der erro, o cr\xE9dito volta.</p>
-<h2>Perguntas frequentes</h2>
-<p><strong>Preciso fazer login no LinkedIn pela extens\xE3o?</strong> N\xE3o. A extens\xE3o s\xF3 l\xEA o texto da vaga que voc\xEA j\xE1 est\xE1 vendo.</p>
-<p><strong>Meus dados ficam guardados?</strong> Seu CV e seus CVs adaptados ficam na sua conta para voc\xEA n\xE3o precisar enviar de novo. Voc\xEA pode apagar tudo nas op\xE7\xF5es da extens\xE3o. Veja a <a href="privacidade">pol\xEDtica de privacidade</a>.</p>
-<p><strong>Comprei e os cr\xE9ditos n\xE3o apareceram.</strong> Assim que o Mercado Pago aprova o pagamento, os cr\xE9ditos entram. Nas op\xE7\xF5es da extens\xE3o, clique em "Atualizar saldo". Pix e cart\xE3o costumam aprovar em segundos.</p>
-<h2>Suporte</h2>
-<p>Fale com a gente pelo e-mail de contato mostrado na p\xE1gina da extens\xE3o na Chrome Web Store.</p>
-<p class="muted"><a href="privacidade">Pol\xEDtica de privacidade</a></p>
-</main></body></html>`;
 
 // node_modules/@anthropic-ai/sdk/client.mjs
 init_tslib();

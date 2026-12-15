@@ -1,9 +1,10 @@
-import { API_BASE, CLOUD_CONFIGURED, EDITION } from "../config";
+import { CLOUD_CONFIGURED, EDITION } from "../config";
 import { cloud } from "../core/cloud/api";
 import { currentSession, signIn, signOut } from "../core/cloud/auth";
 import { extractText } from "../core/import/extract";
 import { PROVIDERS } from "../core/llm/registry";
 import { brl, PACKS } from "../core/packs";
+import { SITE_URL } from "../core/site";
 import { store } from "../core/storage/store";
 import type { CV, HistoryEntry } from "../core/types";
 import { APP_VERSION } from "../version";
@@ -325,7 +326,7 @@ function renderHistory(items: HistoryEntry[]) {
   }));
 }
 
-$<HTMLAnchorElement>("privacyLink").href = `${API_BASE}/privacidade`;
+$<HTMLAnchorElement>("privacyLink").href = `${SITE_URL}/privacidade.html`;
 $("privacyLink").hidden = !CLOUD_CONFIGURED;
 cloudActive().then((on) => ($("deleteData").hidden = !on));
 $("deleteData").addEventListener("click", async () => {

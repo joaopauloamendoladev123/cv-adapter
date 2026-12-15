@@ -36,9 +36,9 @@ describe("servidor", () => {
   it("política de privacidade é pública e 'apagar meus dados' limpa CV e histórico", async () => {
     const { deps } = fakeDeps();
     const p = await handle(new Request("https://srv/functions/v1/api/privacidade"), deps);
-    expect(p.status).toBe(200);
-    expect(await p.text()).toContain("Política de Privacidade");
-    expect(await (await handle(new Request("https://srv/functions/v1/api/sobre"), deps)).text()).toContain("Como funciona");
+    expect(p.status).toBe(302);
+    expect(p.headers.get("location")).toMatch(/github\.io\/cv-adapter-site\/privacidade\.html$/);
+    expect((await handle(new Request("https://srv/functions/v1/api/sobre"), deps)).headers.get("location")).toMatch(/cv-adapter-site\/$/);
     await handle(req("cv", { cv: SAMPLE_CV }), deps);
     await handle(req("adapt", { cv: SAMPLE_CV, job }), deps);
     expect((await handle(req("delete-data", {}), deps)).status).toBe(200);

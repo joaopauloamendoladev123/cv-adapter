@@ -83,7 +83,7 @@ Tudo o que você precisa colar na loja está neste arquivo. As imagens estão em
 - **URL da política de privacidade:**
 
   ```
-  https://tueitlxfxybztsmfelrz.supabase.co/functions/v1/api/privacidade
+  https://joaopauloamendoladev123.github.io/cv-adapter-site/privacidade.html
   ```
 
   Publique a v0.12.0 antes. A página só existe a partir dessa versão.

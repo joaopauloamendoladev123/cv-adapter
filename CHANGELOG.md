@@ -3,6 +3,10 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.12.2 — 15/12/2026
+- Páginas "sobre", "privacidade" e "pagamento recebido" passam para um site estático (pasta `site/`, GitHub Pages), porque o Supabase mostra HTML como texto puro. Os endereços antigos no Supabase redirecionam para o site.
+- O retorno do Mercado Pago agora abre a página do site.
+
 ## 0.12.1 — 15/12/2026
 - Página pública "sobre" (`/functions/v1/api/sobre`) com explicação, preços, perguntas frequentes e suporte. Serve como página inicial no Google (login) e na Chrome Web Store.
 

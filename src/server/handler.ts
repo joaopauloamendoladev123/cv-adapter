@@ -5,6 +5,7 @@ import { structureCv } from "../core/import/structure";
 import type { LlmProvider } from "../core/llm/provider";
 import { jobRef } from "../core/history";
 import type { AdaptationResult, CV, HistoryEntry, JobPosting, JobRef } from "../core/types";
+import { SITE_URL } from "../core/site";
 import { APP_VERSION } from "../version";
 import { findPack, PACKS } from "../core/packs";
 import { creditableFrom, makeReference, validSignature } from "./mercadopago";
@@ -57,6 +58,8 @@ const credit = (balance: number) => (balance < 0 ? { balance: null, unlimited: t
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "X-App-Version": APP_VERSION, ...CORS } });
 
+const PAGES: Record<string, string> = { sobre: "", about: "", privacidade: "privacidade.html", privacy: "privacidade.html", "mp-return": "pagamento.html" };
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   try { return await route(req, deps); }
   catch (e) {
@@ -71,15 +74,10 @@ async function route(req: Request, deps: Deps): Promise<Response> {
 
   // Rotas públicas do Mercado Pago (sem login): webhook assinado e página de retorno.
   if (route === "mp-webhook") return mpWebhook(req, deps);
-  if (route === "sobre" || route === "about") {
-    return new Response(ABOUT_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
-  }
-  if (route === "privacidade" || route === "privacy") {
-    return new Response(PRIVACY_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ...CORS } });
-  }
-  if (route === "mp-return") {
-    return new Response(RETURN_PAGE, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
-  }
+  // O Supabase não serve HTML no domínio supabase.co (vira texto puro). As páginas ficam no site estático
+  // (pasta site/, GitHub Pages) e estes endereços antigos só redirecionam para lá.
+  const page = PAGES[route ?? ""];
+  if (page !== undefined) return new Response(null, { status: 302, headers: { Location: `${SITE_URL}/${page}`, ...CORS } });
 
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const userId = token ? await deps.getUserId(token) : null;
@@ -107,7 +105,7 @@ async function route(req: Request, deps: Deps): Promise<Response> {
       items: [{ id: pack.id, title: pack.title, quantity: 1, unit_price: pack.price, currency_id: "BRL" }],
       external_reference: makeReference(userId, pack),
       notification_url: `${base}/mp-webhook`,
-      back_urls: { success: `${base}/mp-return`, pending: `${base}/mp-return`, failure: `${base}/mp-return` },
+      back_urls: { success: `${SITE_URL}/pagamento.html`, pending: `${SITE_URL}/pagamento.html`, failure: `${SITE_URL}/pagamento.html` },
       auto_return: "approved",
       statement_descriptor: "CV ADAPTER",
     });
@@ -171,12 +169,6 @@ async function route(req: Request, deps: Deps): Promise<Response> {
 
 export { PACKS };
 
-const RETURN_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>CV Adapter</title></head>
-<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#f6f7fb;color:#0f172a">
-<div style="background:#fff;padding:32px 40px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.08);text-align:center;max-width:420px">
-<h1 style="font-size:20px;margin:0 0 8px">Pagamento recebido</h1>
-<p style="color:#64748b;margin:0">Assim que o Mercado Pago aprovar, seus créditos aparecem na extensão (Pix costuma ser na hora). Pode fechar esta aba.</p>
-</div></body></html>`;
 
 /** Webhook do Mercado Pago: valida a assinatura, consulta o pagamento e credita uma única vez. */
 async function mpWebhook(req: Request, deps: Deps): Promise<Response> {
@@ -212,69 +204,4 @@ async function mpWebhook(req: Request, deps: Deps): Promise<Response> {
   return json(200, { credited: true, balance });
 }
 
-const PRIVACY_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Política de Privacidade · CV Adapter ATS</title>
-<style>body{font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#f6f7fb;margin:0}
-main{max-width:760px;margin:40px auto;background:#fff;padding:36px 44px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
-h1{font-size:26px;margin-top:0}h2{font-size:18px;margin-top:28px}li{margin:4px 0}.muted{color:#64748b;font-size:14px}</style></head><body><main>
-<h1>Política de Privacidade do CV Adapter ATS</h1>
-<p class="muted">Última atualização: 15 de dezembro de 2026</p>
-<p>O CV Adapter ATS é uma extensão de navegador que reescreve o seu currículo de acordo com os requisitos de uma vaga, para melhorar a leitura por sistemas de recrutamento (ATS). Esta página explica quais dados usamos, para quê e como você controla esses dados, de acordo com a Lei Geral de Proteção de Dados (LGPD).</p>
-<h2>1. Dados que coletamos</h2>
-<ul>
-<li><strong>Conta Google:</strong> nome e e-mail, usados só para identificar sua conta, guardar seus créditos e seus CVs. Não acessamos sua senha, seus contatos nem seu Gmail.</li>
-<li><strong>Seu CV:</strong> o conteúdo do currículo que você envia (experiências, formação, competências, contatos que estiverem nele).</li>
-<li><strong>Texto da vaga:</strong> quando você clica em "Adaptar", a extensão lê o texto da vaga aberta no LinkedIn ou na Gupy. Ela não lê outras páginas nem seu histórico de navegação.</li>
-<li><strong>CVs adaptados:</strong> cada CV gerado, com título, empresa e link da vaga, para formar o seu histórico.</li>
-<li><strong>Uso e pagamentos:</strong> quantidade de adaptações, créditos comprados e o número do pagamento no Mercado Pago. Não recebemos nem guardamos dados de cartão: o pagamento é feito inteiramente no site do Mercado Pago.</li>
-</ul>
-<h2>2. Para que usamos</h2>
-<ul>
-<li>Gerar a versão adaptada do seu CV para a vaga escolhida.</li>
-<li>Guardar seu CV e seu histórico para você não precisar enviar de novo.</li>
-<li>Controlar seus créditos e confirmar seus pagamentos.</li>
-</ul>
-<p>Não vendemos seus dados, não usamos para publicidade e não compartilhamos com recrutadores ou empresas.</p>
-<h2>3. Com quem compartilhamos</h2>
-<ul>
-<li><strong>Anthropic</strong> (modelo de IA Claude): recebe o texto do seu CV e da vaga apenas para gerar a adaptação. Pelo contrato da API, esses dados não são usados para treinar modelos.</li>
-<li><strong>Supabase</strong>: hospeda nosso servidor e banco de dados, onde ficam sua conta, seu CV e seu histórico.</li>
-<li><strong>Mercado Pago</strong>: processa os pagamentos.</li>
-<li><strong>Google</strong>: faz o login da sua conta.</li>
-</ul>
-<h2>4. Por quanto tempo guardamos</h2>
-<p>Seu CV e seus CVs adaptados ficam guardados até você apagá-los. Registros de créditos e pagamentos são mantidos pelo prazo exigido pela legislação fiscal.</p>
-<h2>5. Seus direitos e como apagar seus dados</h2>
-<ul>
-<li>Nas opções da extensão você pode ver, corrigir e remover cada CV adaptado.</li>
-<li>O botão <strong>"Apagar meus dados"</strong>, nas opções da extensão, apaga seu CV e todo o conteúdo do seu histórico do nosso servidor.</li>
-<li>Ao clicar em "Sair", o CV e o histórico também são apagados deste navegador.</li>
-<li>Para pedir uma cópia dos seus dados, a exclusão da conta ou tirar dúvidas, use o e-mail de contato mostrado na página da extensão na Chrome Web Store.</li>
-</ul>
-<h2>6. Segurança</h2>
-<p>A comunicação é sempre criptografada (HTTPS). As chaves de acesso à IA e ao pagamento ficam só no servidor, nunca na extensão. Cada pessoa só acessa os próprios dados.</p>
-<h2>7. Mudanças</h2>
-<p>Se esta política mudar, a data no topo será atualizada e mudanças importantes serão avisadas na extensão.</p>
-</main></body></html>`;
 
-const ABOUT_PAGE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CV Adapter ATS · Seu CV sob medida para cada vaga</title>
-<style>body{font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#f6f7fb;margin:0}
-header{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:56px 24px;text-align:center}
-header h1{font-size:40px;margin:0 0 10px}header p{font-size:20px;margin:0;opacity:.92}
-main{max-width:760px;margin:-28px auto 40px;background:#fff;padding:32px 44px;border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
-h2{font-size:20px;margin-top:28px}li{margin:4px 0}a{color:#4f46e5}.muted{color:#64748b;font-size:14px}</style></head><body>
-<header><h1>CV Adapter ATS</h1><p>Seu CV sob medida para cada vaga do LinkedIn e da Gupy</p></header><main>
-<p>O CV Adapter ATS é uma extensão para Chrome e Brave que reescreve o seu currículo para cada vaga, usando os termos que os sistemas de recrutamento (ATS) procuram. Ela nunca inventa experiência: só reorganiza e reescreve o que você já tem.</p>
-<h2>Como funciona</h2>
-<ol><li>Instale a extensão e entre com sua conta Google.</li><li>Envie seu CV em PDF ou DOCX uma única vez.</li><li>Abra uma vaga no LinkedIn ou na Gupy e clique na extensão.</li><li>Receba o CV adaptado, a pontuação ATS antes e depois, e baixe em PDF.</li></ol>
-<h2>Preço</h2>
-<p>3 adaptações grátis ao criar a conta. Depois, pacotes avulsos pagos por Pix ou cartão no Mercado Pago: 10 adaptações por R$ 12,90 ou 30 por R$ 34,90. Sem assinatura. Se uma adaptação der erro, o crédito volta.</p>
-<h2>Perguntas frequentes</h2>
-<p><strong>Preciso fazer login no LinkedIn pela extensão?</strong> Não. A extensão só lê o texto da vaga que você já está vendo.</p>
-<p><strong>Meus dados ficam guardados?</strong> Seu CV e seus CVs adaptados ficam na sua conta para você não precisar enviar de novo. Você pode apagar tudo nas opções da extensão. Veja a <a href="privacidade">política de privacidade</a>.</p>
-<p><strong>Comprei e os créditos não apareceram.</strong> Assim que o Mercado Pago aprova o pagamento, os créditos entram. Nas opções da extensão, clique em "Atualizar saldo". Pix e cartão costumam aprovar em segundos.</p>
-<h2>Suporte</h2>
-<p>Fale com a gente pelo e-mail de contato mostrado na página da extensão na Chrome Web Store.</p>
-<p class="muted"><a href="privacidade">Política de privacidade</a></p>
-</main></body></html>`;
