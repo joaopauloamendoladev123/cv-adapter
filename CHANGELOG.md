@@ -3,6 +3,9 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.11.2 — 15/12/2026
+- Aviso do Mercado Pago com pagamento inexistente (ex.: "Simular notificação" do painel) agora responde 200 em vez de erro 500, para o Mercado Pago não ficar reenviando.
+
 ## 0.11.1 — 15/12/2026
 - `npm run build` agora gera sempre a versão de produção (ligada à sua conta e ao Supabase do .env). Se faltar o .env, o build para com uma mensagem clara em vez de sair em modo de teste.
 - A versão de teste só sai com `npm run build:dev` e mostra uma faixa vermelha "VERSÃO DE TESTE" no popup e nas opções.

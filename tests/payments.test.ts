@@ -31,7 +31,7 @@ function deps(payment: any) {
     addPurchaseCredits: async (_u, c, ref) => { if (!state.paid.has(ref)) { state.paid.add(ref); state.balance += c; } return state.balance; },
     payments: {
       createPreference: async (b) => { state.prefs.push(b); return { id: "pref1", init_point: "https://mp.test/checkout/pref1" }; },
-      getPayment: async () => payment,
+      getPayment: async () => { if (payment === "404") throw new Error("Mercado Pago 404: Payment not found"); return payment; },
       webhookSecret: SECRET,
       baseUrl: "https://ref.supabase.co/functions/v1/api",
     },
@@ -78,5 +78,16 @@ describe("Mercado Pago", () => {
     expect(await (await call(sig)).json()).toEqual({ credited: true, balance: 10 });
     await call(sig);
     expect(state.balance).toBe(10);
+  });
+
+  it("simulação do painel (pagamento inexistente) responde 200 e não credita", async () => {
+    const { d, state } = deps("404");
+    const sig = await sign("123", "req-1", Math.floor(Date.now() / 1000));
+    const r = await handle(new Request("https://x/functions/v1/api/mp-webhook?data.id=123&type=payment", {
+      method: "POST", headers: { "x-signature": sig, "x-request-id": "req-1" }, body: JSON.stringify({ type: "payment", data: { id: "123" } }),
+    }), d);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ignored: true, reason: "payment_not_found" });
+    expect(state.balance).toBe(0);
   });
 });

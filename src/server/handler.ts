@@ -182,7 +182,13 @@ async function mpWebhook(req: Request, deps: Deps): Promise<Response> {
   if (!ok) return json(401, { error: "bad_signature" });
   if (type !== "payment" || !dataId) return json(200, { ignored: true });
   // O corpo é só um aviso; a verdade é o pagamento consultado na API.
-  const payment = await deps.payments.getPayment(String(dataId));
+  let payment: any;
+  try { payment = await deps.payments.getPayment(String(dataId)); }
+  catch (e) {
+    // Pagamento inexistente (ex.: "Simular notificação" do painel usa id falso): responde 200 para o MP não reenviar.
+    if (/Mercado Pago 404/.test((e as Error).message)) return json(200, { ignored: true, reason: "payment_not_found" });
+    throw e;
+  }
   const c = creditableFrom(payment);
   if (!c) return json(200, { credited: false, status: payment?.status });
   const balance = await deps.addPurchaseCredits(c.userId, c.credits, c.paymentId);
