@@ -1,7 +1,20 @@
 // Página da extensão que mostra o último CV adaptado, pronta para salvar como PDF.
 // Na tela o CV aparece como uma folha A4; a barra de ações some na impressão.
 import { renderCv } from "../core/formats/render";
+import { cloud } from "../core/cloud/api";
 import { store } from "../core/storage/store";
+import type { AdaptationResult, HistoryEntry } from "../core/types";
+
+/** Abre um CV do histórico (?id=) ou, sem id, o último gerado. */
+async function loadResult(): Promise<{ result?: AdaptationResult; entry?: HistoryEntry }> {
+  const id = new URLSearchParams(location.search).get("id");
+  if (!id) return { result: await store.getLastResult() };
+  let entry = (await store.getHistory()).find((e) => e.id === id);
+  if (!entry?.result && !id.startsWith("local-")) {
+    try { entry = (await cloud.historyItem(id)).item; await store.addHistory(entry); } catch { /* sem conexão ou removido */ }
+  }
+  return { result: entry?.result, entry };
+}
 
 const SCREEN_CSS = `
 @media screen {
@@ -22,8 +35,8 @@ const SCREEN_CSS = `
 `;
 
 (async () => {
-  const result = await store.getLastResult();
-  if (!result) return void (document.body.textContent = "Nenhum CV adaptado ainda.");
+  const { result, entry } = await loadResult();
+  if (!result) return void (document.body.textContent = "CV não encontrado. Ele pode ter sido removido do histórico.");
   const doc = new DOMParser().parseFromString(renderCv(result.cv, result.format), "text/html");
   const style = doc.createElement("style");
   style.textContent = SCREEN_CSS;
@@ -32,7 +45,11 @@ const SCREEN_CSS = `
   bar.className = "cva-bar";
   const title = doc.createElement("div");
   title.className = "t";
-  title.append("CV adaptado", Object.assign(doc.createElement("span"), { textContent: result.format === "europass" ? "Formato Europass" : "Formato ATS padrão" }));
+  const forJob = entry ? ` para ${entry.job.title}${entry.job.company ? ` · ${entry.job.company}` : ""}` : "";
+  title.append(`CV adaptado${forJob}`, Object.assign(doc.createElement("span"), { textContent: result.format === "europass" ? "Formato Europass" : "Formato ATS padrão" }));
+  // O título vira o nome sugerido do arquivo PDF.
+  const t = doc.querySelector("title") ?? doc.head.appendChild(doc.createElement("title"));
+  t.textContent = ["CV", result.cv.basics?.name, entry?.job.company].filter(Boolean).join(" - ");
   const btn = doc.createElement("button");
   btn.textContent = "Baixar PDF";
   btn.title = "Abre a impressão: escolha \"Salvar como PDF\"";

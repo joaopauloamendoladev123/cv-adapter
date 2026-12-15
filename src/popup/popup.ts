@@ -1,14 +1,16 @@
 import { CLOUD_CONFIGURED } from "../config";
 import { cloud } from "../core/cloud/api";
 import { currentSession } from "../core/cloud/auth";
+import { findByJob, jobKey } from "../core/history";
 import { store } from "../core/storage/store";
-import type { AdaptationResult, JobPosting } from "../core/types";
+import type { AdaptationResult, HistoryEntry, JobPosting } from "../core/types";
 import { APP_VERSION } from "../version";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let job: JobPosting | undefined;
 let result: AdaptationResult | undefined;
+let entryId: string | undefined;
 
 const CONTENT_SCRIPTS: [RegExp, string][] = [
   [/^https:\/\/www\.linkedin\.com\//, "content/linkedin.js"],
@@ -48,7 +50,21 @@ function showJob(j: JobPosting, fromSelection = false) {
   $("jobMeta").textContent = [j.company, j.location].filter(Boolean).join(" · ");
   $("desc").textContent = j.description;
   refreshAdaptButton();
+  restoreSaved(j).catch(() => {});
 }
+
+/** Se o usuário já adaptou o CV para esta vaga, mostra o resultado guardado em vez de pedir outro. */
+async function restoreSaved(j: JobPosting) {
+  let e = findByJob(await store.getHistory(), j.url);
+  if (!e && CLOUD_CONFIGURED && (await currentSession())) {
+    const { items } = await cloud.history();
+    const hit = items.find((x) => jobKey(x.job.url) === jobKey(j.url));
+    if (hit) { e = (await cloud.historyItem(hit.id)).item; await store.addHistory(e); }
+  }
+  if (e?.result && job === j && !result) showResult(e);
+}
+
+const fmtDate = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 let ready = { cv: false, login: true };
 function refreshAdaptButton() {
@@ -132,7 +148,14 @@ $("adapt").addEventListener("click", async () => {
     return;
   }
   if (r.unlimited || typeof r.balance === "number") showCredits(r);
-  result = r.result as AdaptationResult;
+  showResult(r.entry as HistoryEntry);
+});
+
+function showResult(e: HistoryEntry) {
+  result = e.result!;
+  entryId = e.id;
+  $("savedAt").textContent = `Gerado em ${fmtDate(e.at)} · guardado no seu histórico`;
+  $("adaptLabel").textContent = "Adaptar novamente";
   const { before, after } = result;
   $("before").textContent = `${before.score}`;
   $("after").textContent = `${after.score}`;
@@ -148,10 +171,14 @@ $("adapt").addEventListener("click", async () => {
   $("missingBox").hidden = after.missing.length === 0;
   $("notes").replaceChildren(...result.notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
   $("result").hidden = false;
-});
+}
 
 $("open").addEventListener("click", () => {
-  if (result) api.tabs.create({ url: api.runtime.getURL("preview/preview.html") });
+  if (result) api.tabs.create({ url: api.runtime.getURL(`preview/preview.html${entryId ? `?id=${encodeURIComponent(entryId)}` : ""}`) });
+});
+$("history").addEventListener("click", (e) => {
+  e.preventDefault();
+  api.tabs.create({ url: api.runtime.getURL("options/options.html#historico") });
 });
 
 for (const id of ["options", "goCv", "goLogin"]) {

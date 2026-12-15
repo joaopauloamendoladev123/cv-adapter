@@ -1,7 +1,8 @@
 // Tudo fica em storage.local do navegador; nada sai da máquina exceto a chamada ao LLM escolhido.
 import { EDITION } from "../../config";
 import type { ProviderSettings } from "../llm/provider";
-import type { AdaptationResult, CV, JobPosting } from "../types";
+import { pushEntry } from "../history";
+import type { AdaptationResult, CV, HistoryEntry, JobPosting } from "../types";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 
@@ -20,6 +21,9 @@ export const store = {
   setLastJob: (j: JobPosting) => set("lastJob", j),
   getLastResult: () => get<AdaptationResult>("lastResult"),
   setLastResult: (r: AdaptationResult) => set("lastResult", r),
+  getHistory: async () => (await get<HistoryEntry[]>("history")) ?? [],
+  addHistory: async (e: HistoryEntry) => set("history", pushEntry((await get<HistoryEntry[]>("history")) ?? [], e)),
+  removeHistory: async (id: string) => set("history", ((await get<HistoryEntry[]>("history")) ?? []).filter((e) => e.id !== id)),
   /** Ao sair da conta: apaga do navegador o CV e as adaptações (continuam guardados na conta). */
-  clearPersonal: () => api.storage.local.remove(["cv", "lastResult", "lastJob"]),
+  clearPersonal: () => api.storage.local.remove(["cv", "lastResult", "lastJob", "history"]),
 };

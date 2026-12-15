@@ -1720,8 +1720,11 @@ async function structureCv(text, llm) {
   return cv;
 }
 
+// src/core/history.ts
+var jobRef = (j) => ({ source: j.source, url: j.url, title: j.title, company: j.company, location: j.location });
+
 // src/version.ts
-var APP_VERSION = "0.10.0";
+var APP_VERSION = "0.11.0";
 
 // src/core/packs.ts
 var PACKS = [
@@ -1799,7 +1802,7 @@ function mercadoPagoClient(accessToken, fetchFn = fetch) {
 }
 
 // src/server/handler.ts
-var LIMITS = { cvBytes: 6e4, jobChars: 2e4, importChars: 4e4, importsPerDay: 10 };
+var LIMITS = { cvBytes: 6e4, jobChars: 2e4, importChars: 4e4, importsPerDay: 10, historyItems: 100 };
 var CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, apikey",
@@ -1827,6 +1830,12 @@ async function route(req, deps) {
   if (!userId) return json(401, { error: "unauthorized", message: "Fa\xE7a login para continuar." });
   if (route2 === "credits" && req.method === "GET") return json(200, { ...credit(await deps.getBalance(userId)), serverVersion: APP_VERSION });
   if (route2 === "cv" && req.method === "GET") return json(200, { cv: await deps.getCv(userId) });
+  if (route2 === "history" && req.method === "GET") {
+    const id = new URL(req.url).searchParams.get("id");
+    if (!id) return json(200, { items: await deps.listHistory(userId, LIMITS.historyItems) });
+    const item = await deps.getHistory(userId, id);
+    return item ? json(200, { item }) : json(404, { error: "not_found", message: "CV n\xE3o encontrado no hist\xF3rico." });
+  }
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body;
   try {
@@ -1854,6 +1863,11 @@ async function route(req, deps) {
     if (!cv?.basics?.name || !Array.isArray(cv.work)) return json(400, { error: "bad_request", message: "CV inv\xE1lido." });
     if (JSON.stringify(cv).length > LIMITS.cvBytes) return json(413, { error: "too_large", message: "CV grande demais." });
     await deps.saveCv(userId, cv);
+    return json(200, { ok: true });
+  }
+  if (route2 === "history-delete") {
+    if (!body?.id) return json(400, { error: "bad_request", message: "Informe o id." });
+    await deps.hideHistory(userId, String(body.id));
     return json(200, { ok: true });
   }
   if (route2 === "import-cv") {
@@ -1886,8 +1900,8 @@ async function route(req, deps) {
     const { llm, usage } = deps.adaptLlm();
     try {
       const result = await adaptCv(cv, job, llm);
-      await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage() });
-      return json(200, { result, ...credit(balance) });
+      const historyId = await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage(), job: jobRef(job), result });
+      return json(200, { result, historyId, ...credit(balance) });
     } catch (e) {
       balance = await deps.refundCredit(userId);
       await deps.logAdaptation({ userId, jobUrl: job.url, status: "failed", usage: usage() });

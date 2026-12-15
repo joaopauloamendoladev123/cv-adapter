@@ -97,3 +97,22 @@ describe("adaptação não perde termos", () => {
     expect(r.cv.skills.flatMap((s) => s.keywords)).toContain("CI/CD");
   });
 });
+
+import { findByJob, jobKey, makeEntry, pushEntry, HISTORY_MAX } from "../src/core/history";
+describe("histórico", () => {
+  it("reconhece a mesma vaga do LinkedIn com URLs diferentes", () => {
+    expect(jobKey("https://www.linkedin.com/jobs/view/4490746732/?alternateChannel=search&eBP=xyz")).toBe("linkedin:4490746732");
+    expect(jobKey("https://www.linkedin.com/jobs/search/?currentJobId=4490746732&keywords=java")).toBe("linkedin:4490746732");
+    expect(jobKey("https://acme.gupy.io/jobs/123?jobBoardSource=x")).toBe("acme.gupy.io/jobs/123");
+  });
+  it("põe a mais recente no topo, sem duplicar e com limite", () => {
+    const r: any = { cv: {}, format: "ats", before: { score: 32 }, after: { score: 80 }, notes: [] };
+    let list: any[] = [];
+    for (let i = 0; i < HISTORY_MAX + 5; i++) list = pushEntry(list, makeEntry(String(i), { source: "linkedin", url: `https://www.linkedin.com/jobs/view/${i}/`, title: "x" }, r));
+    expect(list).toHaveLength(HISTORY_MAX);
+    expect(list[0].id).toBe(String(HISTORY_MAX + 4));
+    list = pushEntry(list, { ...list[3] });
+    expect(list.filter((e) => e.id === list[0].id)).toHaveLength(1);
+    expect(findByJob(list, `https://www.linkedin.com/jobs/view/${HISTORY_MAX + 4}/?x=1`)?.after).toBe(80);
+  });
+});

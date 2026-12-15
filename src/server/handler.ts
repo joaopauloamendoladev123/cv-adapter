@@ -3,7 +3,8 @@
 import { adaptCv } from "../core/adapt";
 import { structureCv } from "../core/import/structure";
 import type { LlmProvider } from "../core/llm/provider";
-import type { CV, JobPosting } from "../core/types";
+import { jobRef } from "../core/history";
+import type { AdaptationResult, CV, HistoryEntry, JobPosting, JobRef } from "../core/types";
 import { APP_VERSION } from "../version";
 import { findPack, PACKS } from "../core/packs";
 import { creditableFrom, makeReference, validSignature } from "./mercadopago";
@@ -22,7 +23,12 @@ export interface Deps {
   /** CV mestre guardado na conta (null se não houver). */
   getCv(userId: string): Promise<CV | null>;
   saveCv(userId: string, cv: CV): Promise<void>;
-  logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage }): Promise<void>;
+  /** Registra a adaptação (uso e, se deu certo, o CV gerado). Devolve o id do histórico. */
+  logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage; job?: JobRef; result?: AdaptationResult }): Promise<string | undefined>;
+  /** Histórico do usuário, mais recentes primeiro, sem o CV completo. */
+  listHistory(userId: string, limit: number): Promise<HistoryEntry[]>;
+  getHistory(userId: string, id: string): Promise<HistoryEntry | null>;
+  hideHistory(userId: string, id: string): Promise<void>;
   /** Cria o provedor de IA e devolve uma função para ler o uso da última chamada. */
   adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
   importLlm(): LlmProvider;
@@ -37,7 +43,7 @@ export interface Deps {
   addPurchaseCredits(userId: string, credits: number, paymentId: string): Promise<number>;
 }
 
-export const LIMITS = { cvBytes: 60_000, jobChars: 20_000, importChars: 40_000, importsPerDay: 10 };
+export const LIMITS = { cvBytes: 60_000, jobChars: 20_000, importChars: 40_000, importsPerDay: 10, historyItems: 100 };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -73,6 +79,12 @@ async function route(req: Request, deps: Deps): Promise<Response> {
 
   if (route === "credits" && req.method === "GET") return json(200, { ...credit(await deps.getBalance(userId)), serverVersion: APP_VERSION });
   if (route === "cv" && req.method === "GET") return json(200, { cv: await deps.getCv(userId) });
+  if (route === "history" && req.method === "GET") {
+    const id = new URL(req.url).searchParams.get("id");
+    if (!id) return json(200, { items: await deps.listHistory(userId, LIMITS.historyItems) });
+    const item = await deps.getHistory(userId, id);
+    return item ? json(200, { item }) : json(404, { error: "not_found", message: "CV não encontrado no histórico." });
+  }
 
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   let body: any;
@@ -102,6 +114,12 @@ async function route(req: Request, deps: Deps): Promise<Response> {
     return json(200, { ok: true });
   }
 
+  if (route === "history-delete") {
+    if (!body?.id) return json(400, { error: "bad_request", message: "Informe o id." });
+    await deps.hideHistory(userId, String(body.id));
+    return json(200, { ok: true });
+  }
+
   if (route === "import-cv") {
     const text = String(body?.text ?? "");
     if (text.length < 50 || text.length > LIMITS.importChars) return json(400, { error: "bad_request", message: "Texto do CV vazio ou grande demais." });
@@ -126,8 +144,8 @@ async function route(req: Request, deps: Deps): Promise<Response> {
     const { llm, usage } = deps.adaptLlm();
     try {
       const result = await adaptCv(cv, job, llm);
-      await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage() });
-      return json(200, { result, ...credit(balance) });
+      const historyId = await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage(), job: jobRef(job), result });
+      return json(200, { result, historyId, ...credit(balance) });
     } catch (e) {
       // Falha nossa ou do modelo: o usuário não paga por ela.
       balance = await deps.refundCredit(userId);

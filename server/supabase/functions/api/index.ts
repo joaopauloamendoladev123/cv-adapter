@@ -50,11 +50,35 @@ const deps: Deps = {
     webhookSecret: MP_WEBHOOK_SECRET,
     baseUrl: `${Deno.env.get("SUPABASE_URL")}/functions/v1/api`,
   },
-  async logAdaptation({ userId, jobUrl, status, usage }) {
-    await admin.from("adaptations").insert({
-      user_id: userId, job_url: jobUrl, status,
+  async logAdaptation({ userId, jobUrl, status, usage, job, result }) {
+    const { data, error } = await admin.from("adaptations").insert({
+      user_id: userId, job_url: jobUrl, status, job: job ?? null, result: result ?? null,
       model: usage?.model ?? ADAPT_MODEL, input_tokens: usage?.input_tokens, output_tokens: usage?.output_tokens,
-    });
+    }).select("id").single();
+    if (error) { console.error("adaptations:", error.message); return undefined; }
+    return String(data.id);
+  },
+  async listHistory(userId, limit) {
+    const { data, error } = await admin.from("adaptations")
+      .select("id, created_at, job, before:result->before->score, after:result->after->score, format:result->>format")
+      .eq("user_id", userId).eq("status", "ok").eq("hidden", false).not("result", "is", null)
+      .order("created_at", { ascending: false }).limit(limit);
+    if (error) throw new Error(`history: ${error.message}`);
+    return (data ?? []).map((r: any) => ({ id: String(r.id), at: r.created_at, job: r.job, before: Number(r.before), after: Number(r.after), format: r.format }));
+  },
+  async getHistory(userId, id) {
+    if (!/^\d+$/.test(id)) return null;
+    const { data, error } = await admin.from("adaptations").select("id, created_at, job, result")
+      .eq("user_id", userId).eq("id", id).eq("hidden", false).maybeSingle();
+    if (error) throw new Error(`history: ${error.message}`);
+    if (!data?.result) return null;
+    const r = data.result;
+    return { id: String(data.id), at: data.created_at, job: data.job, before: r.before.score, after: r.after.score, format: r.format, result: r };
+  },
+  async hideHistory(userId, id) {
+    if (!/^\d+$/.test(id)) return;
+    const { error } = await admin.from("adaptations").update({ hidden: true }).eq("user_id", userId).eq("id", id);
+    if (error) throw new Error(`history: ${error.message}`);
   },
   adaptLlm() {
     const llm = new AnthropicProvider({ providerId: "anthropic", apiKey, model: ADAPT_MODEL });

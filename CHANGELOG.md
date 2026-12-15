@@ -3,6 +3,13 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.11.0 — 15/12/2026
+- Histórico de CVs adaptados: cada CV gerado fica guardado na sua conta e neste navegador.
+- Ao reabrir a extensão na mesma vaga, o resultado aparece de novo (com data e hora), sem gastar crédito. "Adaptar novamente" continua disponível.
+- Nova seção "Seus CVs adaptados" nas opções: abrir, baixar o PDF ou remover da lista. Link direto no popup.
+- O PDF sai com nome sugerido "CV - Seu Nome - Empresa".
+- Banco: migração 20261215400000_history.sql (colunas job, result e hidden em adaptations).
+
 ## 0.10.0 — 15/12/2026
 - Compra de créditos pelo Mercado Pago (Pix ou cartão): pacotes de 10 adaptações por R$ 12,90 e 30 por R$ 34,90, na tela de opções.
 - Quando os créditos acabam, o popup mostra um link direto para comprar.

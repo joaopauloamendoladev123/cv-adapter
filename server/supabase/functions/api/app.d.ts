@@ -9,7 +9,10 @@ export interface Deps {
   registerImport(userId: string, dailyLimit: number): Promise<number>;
   getCv(userId: string): Promise<any | null>;
   saveCv(userId: string, cv: any): Promise<void>;
-  logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage }): Promise<void>;
+  logAdaptation(row: { userId: string; jobUrl?: string; status: "ok" | "failed"; usage?: Usage; job?: any; result?: any }): Promise<string | undefined>;
+  listHistory(userId: string, limit: number): Promise<any[]>;
+  getHistory(userId: string, id: string): Promise<any | null>;
+  hideHistory(userId: string, id: string): Promise<void>;
   adaptLlm(): { llm: LlmProvider; usage(): Usage | undefined };
   importLlm(): LlmProvider;
   payments?: {

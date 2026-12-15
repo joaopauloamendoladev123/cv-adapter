@@ -2,6 +2,7 @@
 // para que a chave de API nunca fique exposta ao conteúdo do site.
 import { adaptCv } from "../core/adapt";
 import { cloud, CloudError } from "../core/cloud/api";
+import { makeEntry } from "../core/history";
 import { structureCv } from "../core/import/structure";
 import { createProvider } from "../core/llm/registry";
 import { store } from "../core/storage/store";
@@ -30,18 +31,20 @@ api.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
     if (!cv) throw new Error("Cadastre seu CV nas opções da extensão primeiro.");
     const job = msg.job as JobPosting;
     const settings = await store.getSettings();
-    let result, balance: number | null | undefined, unlimited = false;
+    let result, balance: number | null | undefined, unlimited = false, historyId: string | undefined;
     if (settings.providerId === "cloud") {
       const r = await cloud.adapt(cv, job);
-      ({ result, balance } = r);
+      ({ result, balance, historyId } = r);
       unlimited = !!r.unlimited;
     }
     else result = await adaptCv(cv, job, createProvider(settings));
+    const entry = makeEntry(historyId ?? `local-${Date.now()}`, job, result);
     await store.setLastJob(job);
     await store.setLastResult(result);
-    return { result, balance, unlimited };
+    await store.addHistory(entry);
+    return { result, balance, unlimited, entry };
   })()
-    .then(({ result, balance, unlimited }) => sendResponse({ ok: true, result, balance, unlimited }))
+    .then(({ result, balance, unlimited, entry }) => sendResponse({ ok: true, result, balance, unlimited, entry }))
     .catch((e) => sendResponse({ ok: false, error: String(e?.message ?? e), code: e instanceof CloudError ? e.code : undefined }));
   return true; // resposta assíncrona
 });

@@ -5,7 +5,7 @@ import { extractText } from "../core/import/extract";
 import { PROVIDERS } from "../core/llm/registry";
 import { brl, PACKS } from "../core/packs";
 import { store } from "../core/storage/store";
-import type { CV } from "../core/types";
+import type { CV, HistoryEntry } from "../core/types";
 import { APP_VERSION } from "../version";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
@@ -137,7 +137,8 @@ renderPacks();
 $("login").addEventListener("click", async () => {
   try { await signIn(); } catch (e) { $("accountMsg").textContent = `Erro no login: ${(e as Error).message}`; return; }
   await refreshAccount();
-  syncCv();
+  await syncCv();
+  loadHistory();
 });
 $("logout").addEventListener("click", async () => {
   await signOut();
@@ -145,6 +146,7 @@ $("logout").addEventListener("click", async () => {
   $<HTMLTextAreaElement>("cv").value = "";
   showCv(undefined);
   refreshAccount();
+  loadHistory();
 });
 
 const LANG: Record<string, string> = { pt: "Português", en: "Inglês", es: "Espanhol", de: "Alemão", fr: "Francês", it: "Italiano" };
@@ -271,4 +273,57 @@ drop.addEventListener("drop", (e) => {
 
 $("ver").textContent = `v${APP_VERSION}`;
 $("verLine").textContent = `Extensão v${APP_VERSION}`;
-load().then(syncCv);
+const SRC: Record<string, string> = { linkedin: "LinkedIn", gupy: "Gupy" };
+const fmtDate = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** Lista do histórico: a da conta (quando logado) junto com a deste navegador. */
+async function loadHistory() {
+  const local = await store.getHistory();
+  let items: HistoryEntry[] = local;
+  $("histStatus").textContent = "";
+  if (await cloudActive()) {
+    try {
+      const { items: remote } = await cloud.history();
+      const ids = new Set(remote.map((r) => r.id));
+      items = [...remote, ...local.filter((l) => !ids.has(l.id) && l.id.startsWith("local-"))].sort((a, b) => b.at.localeCompare(a.at));
+    } catch (e) { $("histStatus").textContent = `Mostrando só o que está neste navegador (${(e as Error).message}).`; }
+  }
+  renderHistory(items);
+}
+
+function renderHistory(items: HistoryEntry[]) {
+  $("histEmpty").hidden = items.length > 0;
+  $("histList").replaceChildren(...items.map((e) => {
+    const li = document.createElement("li"); li.className = "hist-item";
+    const main = document.createElement("div"); main.className = "hist-main";
+    const t = document.createElement("strong");
+    const link = Object.assign(document.createElement("a"), { href: e.job.url, target: "_blank", rel: "noopener", textContent: e.job.title, title: "Abrir a vaga" });
+    t.append(link);
+    const meta = document.createElement("span"); meta.className = "muted small";
+    meta.textContent = [e.job.company, SRC[e.job.source] ?? e.job.source, fmtDate(e.at), e.format === "europass" ? "Europass" : ""].filter(Boolean).join(" · ");
+    main.append(t, meta);
+    const score = document.createElement("div"); score.className = "hist-score";
+    score.append(Object.assign(document.createElement("span"), { textContent: `${e.before} → ` }), String(e.after));
+    score.title = "Pontuação ATS antes → depois";
+    const acts = document.createElement("div"); acts.className = "hist-actions";
+    const open = Object.assign(document.createElement("button"), { className: "btn btn-primary btn-sm", textContent: "Abrir CV" });
+    open.addEventListener("click", () => api.tabs.create({ url: api.runtime.getURL(`preview/preview.html?id=${encodeURIComponent(e.id)}`) }));
+    const del = Object.assign(document.createElement("button"), { className: "btn btn-ghost btn-sm", textContent: "Remover", title: "Tirar da lista" });
+    del.addEventListener("click", async () => {
+      if (del.dataset.confirm !== "1") { del.dataset.confirm = "1"; del.textContent = "Confirmar"; return; }
+      del.disabled = true;
+      try {
+        if (!e.id.startsWith("local-") && (await cloudActive())) await cloud.deleteHistory(e.id);
+        await store.removeHistory(e.id);
+        li.remove();
+        $("histEmpty").hidden = $("histList").children.length > 0;
+      } catch (err) { $("histStatus").textContent = `Não consegui remover: ${(err as Error).message}`; del.disabled = false; }
+    });
+    acts.append(open, del);
+    li.append(main, score, acts);
+    return li;
+  }));
+}
+
+load().then(syncCv).then(loadHistory);
+if (location.hash === "#historico") setTimeout(() => $("historico").scrollIntoView({ behavior: "smooth" }), 300);

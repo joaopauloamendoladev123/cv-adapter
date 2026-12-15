@@ -66,3 +66,17 @@ export interface AdaptationResult {
   after: AtsReport;
   notes: string[];
 }
+
+/** Vaga resumida guardada junto de cada CV adaptado (sem a descrição inteira). */
+export interface JobRef { source: JobSource; url: string; title: string; company?: string; location?: string }
+
+/** Um CV adaptado do histórico. Na lista, `result` pode vir vazio (carrega ao abrir). */
+export interface HistoryEntry {
+  id: string;
+  at: string; // ISO
+  job: JobRef;
+  before: number;
+  after: number;
+  format: OutputFormat;
+  result?: AdaptationResult;
+}

@@ -4,14 +4,18 @@ import { MockProvider } from "../src/core/llm/providers/mock";
 import { SAMPLE_CV } from "../src/options/sample";
 
 function fakeDeps(start = 3, opts: { failLlm?: boolean } = {}) {
-  const state = { balance: start, logs: [] as any[], imports: 0, cv: undefined as any, paid: new Set<string>() };
+  const state = { balance: start, logs: [] as any[], imports: 0, cv: undefined as any, paid: new Set<string>(), hidden: new Set<string>() };
   const deps: Deps = {
     getUserId: async (t) => (t === "good" ? "u1" : null),
     getBalance: async () => state.balance,
     consumeCredit: async () => { if (state.balance <= 0) throw new Error("no_credits"); return --state.balance; },
     refundCredit: async () => ++state.balance,
     registerImport: async (_u, lim) => { if (state.imports >= lim) throw new Error("import_limit"); return lim - ++state.imports; },
-    logAdaptation: async (r) => void state.logs.push(r),
+    logAdaptation: async (r) => { state.logs.push(r); return String(state.logs.length); },
+    listHistory: async (_u, lim) => state.logs.filter((l, i) => l.status === "ok" && !state.hidden.has(String(i + 1)))
+      .map((l, i) => ({ id: String(state.logs.indexOf(l) + 1), at: "2026-12-15T00:00:00Z", job: l.job, before: l.result.before.score, after: l.result.after.score, format: l.result.format })).reverse().slice(0, lim),
+    getHistory: async (_u, id) => { const l = state.logs[Number(id) - 1]; return l?.result && !state.hidden.has(id) ? { id, at: "", job: l.job, before: 0, after: 0, format: l.result.format, result: l.result } : null; },
+    hideHistory: async (_u, id) => void state.hidden.add(id),
     addPurchaseCredits: async (_u, credits, ref) => {
       if (!state.paid.has(ref)) { state.paid.add(ref); state.balance += credits; }
       return state.balance;
@@ -28,6 +32,21 @@ const req = (path: string, body?: unknown, token = "good") =>
   new Request(`https://srv/functions/v1/api/${path}`, { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
 
 describe("servidor", () => {
+  it("guarda cada CV adaptado no histórico, abre por id e remove da lista", async () => {
+    const { deps } = fakeDeps();
+    const a = await (await handle(req("adapt", { cv: SAMPLE_CV, job }), deps)).json();
+    expect(a.historyId).toBe("1");
+    const list = (await (await handle(req("history"), deps)).json()).items;
+    expect(list).toHaveLength(1);
+    expect(list[0].job).toEqual({ source: "gupy", url: job.url, title: "Dev", company: undefined, location: undefined });
+    expect(list[0].job.description).toBeUndefined();
+    const item = (await (await handle(req("history?id=1"), deps)).json()).item;
+    expect(item.result.cv.basics.name).toBe(SAMPLE_CV.basics.name);
+    expect((await handle(req("history-delete", { id: "1" }), deps)).status).toBe(200);
+    expect((await (await handle(req("history"), deps)).json()).items).toHaveLength(0);
+    expect((await handle(req("history?id=1"), deps)).status).toBe(404);
+  });
+
   it("guarda e devolve o CV da conta", async () => {
     const { deps } = fakeDeps();
     expect(await (await handle(req("cv"), deps)).json()).toEqual({ cv: null });

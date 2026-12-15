@@ -1,6 +1,6 @@
 // Cliente do servidor em nuvem: adaptação e importação cobradas/limitadas por conta.
 import { API_BASE, SUPABASE_ANON_KEY } from "../../config";
-import type { AdaptationResult, CV, JobPosting } from "../types";
+import type { AdaptationResult, CV, HistoryEntry, JobPosting } from "../types";
 import { getAccessToken } from "./auth";
 
 export class CloudError extends Error {
@@ -20,7 +20,10 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 
 export const cloud = {
   credits: () => call<{ balance: number | null; unlimited?: boolean; serverVersion?: string }>("credits"),
-  adapt: (cv: CV, job: JobPosting) => call<{ result: AdaptationResult; balance: number | null; unlimited?: boolean }>("adapt", { cv, job }),
+  adapt: (cv: CV, job: JobPosting) => call<{ result: AdaptationResult; historyId?: string; balance: number | null; unlimited?: boolean }>("adapt", { cv, job }),
+  history: () => call<{ items: HistoryEntry[] }>("history"),
+  historyItem: (id: string) => call<{ item: HistoryEntry }>(`history?id=${encodeURIComponent(id)}`),
+  deleteHistory: (id: string) => call<{ ok: true }>("history-delete", { id }),
   getCv: () => call<{ cv: CV | null }>("cv"),
   saveCv: (cv: CV) => call<{ ok: true }>("cv", { cv }),
   importCv: (text: string) => call<{ cv: CV }>("import-cv", { text }),
