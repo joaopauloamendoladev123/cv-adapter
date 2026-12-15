@@ -13,6 +13,8 @@ async function init() {
     if (!r?.ok) throw new Error(r?.error);
     job = r.job as JobPosting;
     $("job").textContent = `${job.title}${job.company ? ` · ${job.company}` : ""}${job.location ? ` · ${job.location}` : ""}`;
+    $("desc").textContent = `Fonte: ${job.source} · País: ${job.country ?? "?"} · ${job.description.length} caracteres\n\n${job.description}`;
+    $("extracted").hidden = false;
     $<HTMLButtonElement>("adapt").disabled = false;
   } catch {
     /* página não suportada: mantém a mensagem padrão */
