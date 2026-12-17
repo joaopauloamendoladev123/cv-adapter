@@ -36,12 +36,26 @@ PARTE 2 — Reescreva o CV para maximizar a aderência a esses termos:
    Escreva as notes SEMPRE em português do Brasil (são para o candidato, não para o recrutador), mesmo que o CV esteja em outro idioma.
    Não comente nas notes palavras de cultura, benefícios ou domínio da empresa.`;
 
+/** Países/locais de língua portuguesa: vaga aí sai em português, salvo se a descrição for claramente de outro idioma. */
+const PT_PLACE = /\b(brasil|brazil|portugal|s[aã]o paulo|rio de janeiro|belo horizonte|curitiba|porto alegre|recife|salvador|fortaleza|bras[ií]lia|campinas|florian[oó]polis|lisboa|porto)\b|remoto|h[ií]brido|presencial/i;
+
+/** Idioma de saída: o da vaga. Em dúvida, o do CV do candidato (nunca um terceiro idioma "chutado"). */
+export function pickTargetLanguage(cv: CV, job: JobPosting): string {
+  const fallback = cv.language || "pt";
+  const detected = detectLanguage(`${job.title}\n${job.description}`, fallback);
+  if (detected !== "pt" && PT_PLACE.test(job.location ?? "")) {
+    const strong = detectLanguage(job.description, "pt");
+    return strong === detected ? detected : "pt";
+  }
+  return detected;
+}
+
 /** Lista de reserva (sem LLM): termos mais frequentes da vaga. */
 const fallbackKeywords = (job: JobPosting): JobKeyword[] =>
   extractKeywords(`${job.title}\n${job.description}`, 20).map((term) => ({ term }));
 
 export async function adaptCv(cv: CV, job: JobPosting, llm: LlmProvider): Promise<AdaptationResult> {
-  const targetLanguage = job.language ?? detectLanguage(job.description);
+  const targetLanguage = pickTargetLanguage(cv, job);
   const format = chooseFormat(job);
 
   const raw = await llm.complete({

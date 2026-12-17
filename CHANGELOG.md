@@ -3,6 +3,9 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.12.5 — 17/12/2026
+- Correção: vagas brasileiras podiam gerar o CV em italiano. A detecção de idioma usava palavras comuns ao português e ao italiano ("e", "con", "per"). Agora usa só palavras e acentos exclusivos de cada idioma, e em caso de dúvida mantém o idioma do seu CV. Vaga com local no Brasil ou em Portugal sai em português, a não ser que o texto esteja claramente em outro idioma (ex.: vaga em inglês).
+
 ## 0.12.4 — 15/12/2026
 - Pipe: permissão `contents: write` no job da extensão, para conseguir criar a Release (antes dava 403).
 
