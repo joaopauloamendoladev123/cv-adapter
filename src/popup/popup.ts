@@ -3,20 +3,24 @@ import { cloud } from "../core/cloud/api";
 import { currentSession } from "../core/cloud/auth";
 import { findByJob, jobKey } from "../core/history";
 import { store } from "../core/storage/store";
-import { previewText } from "../core/preview-text";
-import type { AdaptationResult, HistoryEntry, JobPosting } from "../core/types";
+import { analyzeLocal } from "../core/ats/local-analysis";
+import type { AdaptationResult, CV, HistoryEntry, JobPosting } from "../core/types";
 import { APP_VERSION } from "../version";
 import { locale, plural, t, translateDom } from "../i18n";
+import { SOURCE_LABEL, sourceOf } from "../core/sources";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let job: JobPosting | undefined;
 let result: AdaptationResult | undefined;
 let entryId: string | undefined;
+let cvCache: CV | undefined;
 
 const CONTENT_SCRIPTS: [RegExp, string][] = [
   [/^https:\/\/www\.linkedin\.com\//, "content/linkedin.js"],
   [/^https:\/\/[^/]+\.gupy\.io\//, "content/gupy.js"],
+  // Demais sites de vagas: o leitor genérico entra só quando o usuário abre o popup (permissão activeTab, sem aviso extra).
+  [/^https?:\/\//, "content/generic.js"],
 ];
 
 /** Pede a vaga ao content script; se a aba foi aberta antes da instalação, injeta o script e tenta de novo. */
@@ -36,23 +40,46 @@ async function jobFromSelection(tab: chrome.tabs.Tab): Promise<JobPosting | unde
   const [res] = await api.scripting.executeScript({ target: { tabId: tab.id! }, func: () => String(getSelection() ?? "") });
   const text = String(res?.result ?? "").trim();
   if (text.length < 100) return undefined;
-  const host = new URL(tab.url ?? "https://x").hostname;
-  return { source: host.includes("gupy") ? "gupy" : "linkedin", url: tab.url ?? "", title: tab.title ?? t("Vaga"), description: text };
+  return { source: sourceOf(tab.url ?? ""), url: tab.url ?? "", title: tab.title ?? t("Vaga"), description: text };
 }
-
-const SOURCE_LABEL: Record<string, string> = { linkedin: "LinkedIn", gupy: "Gupy" };
 
 function showJob(j: JobPosting, fromSelection = false) {
   job = j;
   $("jobEmpty").hidden = true;
   $("jobInfo").hidden = false;
-  $("source").textContent = SOURCE_LABEL[j.source] ?? j.source;
+  $("source").textContent = SOURCE_LABEL[j.source] ?? (j.source === "other" ? hostLabel(j.url) : j.source);
   $("selectionTag").hidden = !fromSelection;
   $("jobTitle").textContent = j.title;
   $("jobMeta").textContent = [j.company, j.location].filter(Boolean).join(" · ");
   $("desc").textContent = j.description;
   refreshAdaptButton();
+  showAnalysis();
   restoreSaved(j).catch(() => {});
+}
+
+const hostLabel = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return t("Vaga"); } };
+
+const chip = (text: string, cls = "") => Object.assign(document.createElement("span"), { className: `chip ${cls}`.trim(), textContent: text });
+
+/** Análise ATS local: aparece assim que há vaga e CV, sem gastar crédito nem chamar a IA. */
+function showAnalysis() {
+  if (!job || !cvCache || result) return;
+  const a = analyzeLocal(cvCache, job);
+  if (!a.total) return;
+  const s = a.before.score;
+  $("anScore").textContent = String(s);
+  $("anLevel").className = `pill ${s >= 70 ? "pill-ok" : s >= 40 ? "pill-mid" : "pill-low"}`;
+  $("anLevel").textContent = s >= 70 ? t("Boa aderência") : s >= 40 ? t("Aderência média") : t("Aderência baixa");
+  $("anBar").style.width = `${s}%`;
+  $("anCoverage").textContent = t("Seu CV cobre {a} de {total} termos que o ATS procura nesta vaga.", { a: a.before.matched.length, total: a.total });
+  $("anReq").replaceChildren(...a.missingRequired.map((m) => chip(m, "chip-miss")));
+  $("anReqBox").hidden = !a.missingRequired.length;
+  const others = a.before.missing.filter((m) => !a.missingRequired.includes(m));
+  $("anOpt").replaceChildren(...others.map((m) => chip(m)));
+  $("anOptBox").hidden = !others.length;
+  $("anHave").replaceChildren(...a.before.matched.map((m) => chip(m, "chip-have")));
+  $("anHaveBox").hidden = !a.before.matched.length;
+  $("analysis").hidden = false;
 }
 
 /** Se o usuário já adaptou o CV para esta vaga, mostra o resultado guardado em vez de pedir outro. */
@@ -101,8 +128,10 @@ async function checkSetup() {
     if (s) api.runtime.sendMessage({ type: "credits" }).then((r: any) => { if (r?.ok) { showCredits(r); versionCheck(r.serverVersion); } }).catch(() => {});
   }
   ready.cv = !!cv;
+  cvCache = cv ?? undefined;
   $("noCv").hidden = ready.cv;
   refreshAdaptButton();
+  showAnalysis();
 }
 
 async function init() {
@@ -116,15 +145,18 @@ async function init() {
     return;
   } catch (e) {
     const msg = (e as Error).message;
-    if (msg && msg !== "Site não suportado") $("jobHelp").textContent = t("Não consegui ler esta vaga automaticamente ({msg}). Selecione o texto da descrição na página e abra a extensão de novo.", { msg });
+    if (msg && msg !== "Site não suportado" && !/Cannot access|Cannot be scripted|chrome:|extensions gallery/i.test(msg)) $("jobHelp").textContent = t("Não consegui ler esta vaga automaticamente ({msg}). Selecione o texto da descrição na página e abra a extensão de novo.", { msg });
   }
   // Leitura automática falhou: oferece usar o texto selecionado na página.
   try {
     const sel = await jobFromSelection(tab);
-    if (sel) showJob(sel, true);
+    if (sel) { showJob(sel, true); return; }
   } catch {
     /* página onde não podemos injetar (ex.: chrome://) */
   }
+  // Vaga enviada pelo menu do botão direito numa página onde o cartão não pôde aparecer.
+  const last = await store.getLastJob();
+  if (last && last.url === tab.url) showJob(last, true);
 }
 
 function setBusy(busy: boolean, label: string) {
@@ -136,7 +168,6 @@ function setBusy(busy: boolean, label: string) {
 
 $("adapt").addEventListener("click", async () => {
   $("error").textContent = "";
-  $("preview").hidden = true;
   setBusy(true, t("Adaptando seu CV…"));
   const r: any = await api.runtime.sendMessage({ type: "adapt", job });
   setBusy(false, t("Adaptar novamente"));
@@ -144,20 +175,11 @@ $("adapt").addEventListener("click", async () => {
     if (r?.code === "no_credits") {
       $("adaptLabel").textContent = t("Adaptar meu CV para esta vaga");
       const buy = (e: Event) => { e.preventDefault(); api.tabs.create({ url: api.runtime.getURL("options/options.html#packs") }); };
-      if (r.preview) {
-        const t = previewText(r.preview);
-        $("pvHead").textContent = t.headline;
-        $("pvDetail").textContent = t.detail;
-        $("pvTerms").replaceChildren(...t.terms.map((m) => Object.assign(document.createElement("span"), { className: "chip", textContent: m })));
-        $("preview").hidden = false;
-        $("pvBuy").onclick = buy;
-      } else {
-        $("error").textContent = t("Seus créditos acabaram.") + " ";
-        const a = document.createElement("a");
-        a.href = "#"; a.textContent = t("Comprar mais adaptações");
-        a.addEventListener("click", buy);
-        $("error").append(a);
-      }
+      $("error").textContent = t("Seus créditos acabaram. A análise continua grátis; para a reescrita, compre um pacote.") + " ";
+      const a = document.createElement("a");
+      a.href = "#"; a.textContent = t("Comprar mais adaptações");
+      a.addEventListener("click", buy);
+      $("error").append(a);
     } else $("error").textContent = r?.error ?? t("Erro desconhecido");
     return;
   }
@@ -185,6 +207,8 @@ function showResult(e: HistoryEntry) {
   $("missingBox").hidden = after.missing.length === 0;
   $("notes").replaceChildren(...result.notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
   $("result").hidden = false;
+  $("analysis").hidden = true;
+  $("adaptCost").hidden = true;
 }
 
 $("open").addEventListener("click", () => {

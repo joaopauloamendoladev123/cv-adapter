@@ -16,8 +16,8 @@
     <section id="jobCard" class="card job">
       <div id="jobEmpty" class="empty">
         <div class="empty-icon">🔎</div>
-        <p><strong>Abra uma vaga no LinkedIn ou na Gupy</strong></p>
-        <p class="muted small" id="jobHelp">Depois clique no ícone da extensão de novo.</p>
+        <p><strong>Abra uma vaga (LinkedIn, Gupy, Indeed, Catho...)</strong></p>
+        <p class="muted small" id="jobHelp">Depois clique no ícone da extensão de novo. Em outro site, selecione o texto da vaga antes.</p>
       </div>
       <div id="jobInfo" hidden>
         <div class="job-head"><span id="source" class="pill pill-brand"></span><span id="selectionTag" class="pill pill-muted" hidden>texto selecionado</span></div>
@@ -30,17 +30,20 @@
     <div id="noCv" class="alert alert-warn" hidden>Você ainda não cadastrou seu CV. <a href="#" id="goCv">Cadastrar agora</a></div>
     <div id="noLogin" class="alert alert-warn" hidden>Faça login com sua conta Google para ganhar 1 adaptação grátis. <a href="#" id="goLogin">Fazer login</a></div>
 
+    <section id="analysis" class="card analysis" hidden>
+      <div class="an-head"><p class="pv-tag">Análise ATS grátis</p><span class="small muted">ilimitada, não gasta crédito</span></div>
+      <div class="an-score"><span id="anScore" class="score-num"></span><span class="muted">/100</span><span id="anLevel" class="pill"></span></div>
+      <div class="an-bar"><span id="anBar"></span></div>
+      <p id="anCoverage" class="small muted"></p>
+      <div id="anReqBox"><p class="small an-label">Requisitos obrigatórios que seu CV não mostra</p><div id="anReq" class="chips"></div></div>
+      <details id="anOptBox"><summary>Outros termos da vaga que faltam</summary><div id="anOpt" class="chips"></div></details>
+      <details id="anHaveBox"><summary>Termos que seu CV já tem</summary><div id="anHave" class="chips"></div></details>
+    </section>
+
     <button id="adapt" class="btn btn-primary btn-block" disabled><span id="adaptSpin" class="spinner" hidden></span><span id="adaptLabel">Adaptar meu CV para esta vaga</span></button>
+    <p id="adaptCost" class="muted small center">A análise é grátis. A reescrita completa usa 1 crédito.</p>
     <p id="adaptHint" class="muted small center" hidden>Isso leva cerca de 10 segundos.</p>
 
-    <section id="preview" class="card preview" hidden>
-      <p class="pv-tag">Prévia grátis</p>
-      <h2 id="pvHead"></h2>
-      <p id="pvDetail" class="small muted"></p>
-      <div id="pvTerms" class="chips"></div>
-      <button id="pvBuy" class="btn btn-primary btn-block">Comprar adaptações</button>
-      <p class="small muted center">Seus créditos acabaram. Pacotes a partir de R$ 12,90.</p>
-    </section>
 
     <section id="result" class="card result" hidden>
       <p id="savedAt" class="small muted saved-at"></p>

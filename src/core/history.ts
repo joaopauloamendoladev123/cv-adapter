@@ -9,6 +9,11 @@ export function jobKey(url: string): string {
       const id = u.pathname.match(/\/jobs\/view\/(\d+)/)?.[1] ?? u.searchParams.get("currentJobId");
       if (id) return `linkedin:${id}`;
     }
+    // Indeed mostra a vaga escolhida na própria busca (?vjk=) ou em /viewjob?jk=.
+    if (/(^|\.)indeed\./.test(u.hostname)) {
+      const id = u.searchParams.get("jk") ?? u.searchParams.get("vjk");
+      if (id) return `indeed:${id}`;
+    }
     return `${u.hostname}${u.pathname.replace(/\/$/, "")}`;
   } catch { return url; }
 }

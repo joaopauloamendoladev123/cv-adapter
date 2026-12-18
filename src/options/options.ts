@@ -1,4 +1,5 @@
 import { CLOUD_CONFIGURED, EDITION } from "../config";
+import { disableExtraSites, enableExtraSites, grantedExtraSites } from "../core/extra-sites";
 import { cloud } from "../core/cloud/api";
 import { currentSession, signIn, signOut } from "../core/cloud/auth";
 import { extractText } from "../core/import/extract";
@@ -381,6 +382,21 @@ $("deleteData").addEventListener("click", async () => {
     b.textContent = t("Dados apagados. Seus créditos continuam na conta.");
   } catch (e) { b.textContent = t("Não consegui apagar: {msg}", { msg: (e as Error).message }); b.disabled = false; }
 });
+
+async function showSites() {
+  const n = (await grantedExtraSites().catch(() => [])).length;
+  $("sitesStatus").textContent = n ? t("Ligado: o botão aparece nesses sites.") : "";
+  $("sitesToggle").textContent = n ? t("Desligar nesses sites") : t("Mostrar o botão também no Indeed, Catho, Vagas.com e InfoJobs");
+  $("sitesToggle").dataset.on = n ? "1" : "";
+}
+$("sitesToggle").addEventListener("click", async () => {
+  try {
+    if ($("sitesToggle").dataset.on) await disableExtraSites();
+    else if (!(await enableExtraSites())) $("sitesStatus").textContent = t("Permissão não concedida.");
+  } catch (e) { $("sitesStatus").textContent = (e as Error).message; }
+  showSites();
+});
+showSites();
 
 translateDom();
 load().then(syncCv).then(loadHistory);

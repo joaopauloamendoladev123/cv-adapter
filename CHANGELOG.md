@@ -3,6 +3,14 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.17.0 — 18/12/2026
+- **Análise ATS grátis e ilimitada:** assim que a vaga é lida, o popup mostra a nota do CV atual (0 a 100), os requisitos obrigatórios que faltam, os outros termos ausentes e os que já estão no CV. Roda no próprio navegador, sem IA e sem gastar crédito. Só a reescrita usa crédito.
+- Dicionário local com cerca de 400 termos (tecnologia, dados, finanças, RH, vendas, marketing, logística, certificações, cargos e competências) em português, inglês e espanhol. Separa requisito de diferencial pela seção da vaga e ignora benefícios ("plano de saúde" não vira requisito).
+- **Botão na vaga em dois passos:** o 1º clique mostra a análise grátis; o botão "Reescrever meu CV" faz a adaptação (1 crédito). Sem créditos, a prévia agora vem da análise local (antes chamava o servidor).
+- **Novos sites:** Indeed, Catho, Vagas.com e InfoJobs pelo popup (sem pedir permissão nova na instalação). Nas opções, "Sites de vagas" liga o botão na página também nesses sites (permissão opcional).
+- **Qualquer página:** selecione o texto da vaga, clique com o botão direito e escolha "Analisar esta vaga com o CV Adapter". O popup também lê vagas de outros sites (JSON-LD ou título da seção da descrição).
+- Histórico reconhece a mesma vaga do Indeed na busca (`vjk`) e na página própria (`jk`).
+
 ## 0.16.0 — 18/12/2026
 - **Interface em português, inglês e espanhol**, escolhida pelo idioma do navegador (outros idiomas veem inglês). Vale para o popup, as opções, a página do CV adaptado e o botão na vaga.
 - Nome e descrição da extensão na loja em cada idioma (`_locales`). Textos da ficha da loja em inglês e espanhol em `store/LISTAGEM-EN-ES.md`.

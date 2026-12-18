@@ -1,4 +1,5 @@
-// Botão "Adaptar meu CV" dentro da própria página da vaga (LinkedIn e Gupy).
+// Botão "Adaptar meu CV" dentro da própria página da vaga (LinkedIn, Gupy e, com permissão, outros sites).
+// 1º clique: análise ATS grátis (local). Depois: "Reescrever meu CV", que usa 1 crédito.
 // Fica num Shadow DOM fechado: o CSS do site não o afeta e o site não lê o que está dentro.
 import type { JobPosting } from "../core/types";
 import { previewText } from "../core/preview-text";
@@ -6,7 +7,8 @@ import { api } from "./common";
 import { plural, t } from "../i18n";
 
 type Extract = () => JobPosting | undefined | Promise<JobPosting | undefined>;
-type State = "idle" | "busy" | "done" | "error";
+type State = "idle" | "busy" | "analyzed" | "done" | "error";
+export interface PageButton { analyze(job?: JobPosting): void }
 
 const CSS = `
 :host { all: initial; }
@@ -39,6 +41,11 @@ const CSS = `
 .chip { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 .small { font-size: 12px; margin: 8px 0 0; }
 .card p { margin: 0 0 4px; }
+.chip.ok { background: #ecfdf5; color: #059669; border-color: transparent; }
+.bar { height: 6px; border-radius: 99px; background: #e2e8f0; overflow: hidden; margin: 2px 0 8px; }
+.bar span { display: block; height: 100%; background: #4f46e5; border-radius: 99px; }
+.lvl { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; margin-left: auto; align-self: center; }
+.lvl.low { background: #fef2f2; color: #b91c1c; } .lvl.mid { background: #fffbeb; color: #b45309; } .lvl.ok { background: #ecfdf5; color: #059669; }
 .x { position: absolute; top: 6px; right: 8px; border: 0; background: none; color: #94a3b8; font-size: 18px; cursor: pointer; line-height: 1; }
 `;
 
@@ -47,12 +54,11 @@ const ICON = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke
 const send = (msg: unknown): Promise<any> =>
   Promise.resolve().then(() => api.runtime.sendMessage(msg)).catch((e: unknown) => ({ ok: false, error: String((e as Error)?.message ?? e) }));
 
-export function mountPageButton(isJobPage: () => boolean, extract: Extract): void {
+export function mountPageButton(isJobPage: () => boolean, extract: Extract): PageButton {
   // No LinkedIn a barra de mensagens fica no canto inferior direito: sobe o botão para não cobri-la.
   const bottom = location.hostname.endsWith("linkedin.com") ? 72 : 24;
   const g = globalThis as any;
-  if (g.__cvAdapterButton) return;
-  g.__cvAdapterButton = true;
+  if (g.__cvAdapterButton) return g.__cvAdapterButton as PageButton;
 
   const host = document.createElement("div");
   host.id = "cv-adapter-root";
@@ -65,6 +71,9 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
   let state: State = "idle";
   let currentUrl = "";
   let savedId: string | undefined;
+  let job: JobPosting | undefined;
+  /** Vaga vinda do texto selecionado (menu do botão direito): mantém o botão visível mesmo fora de página de vaga. */
+  let forced: JobPosting | undefined;
 
   const setButton = (s: State, text: string) => {
     state = s;
@@ -108,7 +117,7 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
         const pv = previewText(r.preview);
         const chips = el("div", "chips");
         chips.append(...pv.terms.map((m) => el("span", "chip", m)));
-        showCard(el("p", "tag", t("Prévia grátis")), el("p", "title", pv.headline), el("p", "muted", pv.detail), chips, actions, el("p", "muted small", t("Seus créditos acabaram. Pacotes a partir de R$ 12,90.")));
+        showCard(el("p", "tag", t("Análise ATS grátis")), el("p", "title", pv.headline), el("p", "muted", pv.detail), chips, actions, el("p", "muted small", t("Seus créditos acabaram. Pacotes a partir de R$ 12,90.")));
       } else showCard(el("p", "title", t("Seus créditos acabaram")), el("p", "muted", t("Compre um pacote para continuar adaptando.")), actions);
     } else if (r?.code === "no_cv" || (/cv/i.test(msg) && /cadastr/i.test(msg))) {
       actions.append(action(t("Cadastrar meu CV"), true, () => send({ type: "openOptions" })));
@@ -119,20 +128,66 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
     } else showCard(el("p", "title", t("Não deu certo")), el("p", "err", msg));
   }
 
-  btn.addEventListener("click", async () => {
-    if (state === "busy") return;
-    if (state === "done" && savedId) { send({ type: "openPreview", id: savedId }); return; }
+  function showAnalysis(a: any) {
+    const s = a.before.score as number;
+    const lvl = s >= 70 ? ["ok", t("Boa aderência")] : s >= 40 ? ["mid", t("Aderência média")] : ["low", t("Aderência baixa")];
+    const score = el("div", "score");
+    score.append(el("span", "num", String(s)), el("span", "muted", "/100"), el("span", `lvl ${lvl[0]}`, lvl[1]));
+    const bar = el("div", "bar");
+    const fill = el("span", "");
+    fill.style.width = `${s}%`;
+    bar.append(fill);
+    const req: string[] = a.missingRequired ?? [];
+    const others: string[] = (a.before.missing as string[]).filter((m) => !req.includes(m));
+    const nodes: Node[] = [el("p", "tag", t("Análise ATS grátis")), el("p", "title", t("Seu CV para esta vaga")), score, bar,
+      el("p", "muted", t("Seu CV cobre {a} de {total} termos que o ATS procura nesta vaga.", { a: a.before.matched.length, total: a.total }))];
+    const missing = req.length ? req : others;
+    if (missing.length) {
+      const chips = el("div", "chips");
+      chips.append(...missing.slice(0, 10).map((m) => el("span", "chip", m)));
+      nodes.push(el("p", "small", req.length ? t("Requisitos obrigatórios que seu CV não mostra") : t("Termos da vaga que faltam")), chips);
+    }
+    const actions = el("div", "actions");
+    actions.append(action(t("Reescrever meu CV"), true, () => adapt()));
+    nodes.push(actions, el("p", "muted small", t("A análise é grátis. A reescrita completa usa 1 crédito.")));
+    showCard(...nodes);
+    setButton("analyzed", t("Reescrever meu CV"));
+  }
+
+  async function readJob(): Promise<JobPosting | undefined> {
+    if (forced) return forced;
+    try { return await extract(); } catch { return undefined; }
+  }
+
+  async function analyze(j?: JobPosting) {
+    if (j) { forced = j; if (!host.isConnected) document.documentElement.append(host); }
+    card.hidden = true;
+    setButton("busy", t("Analisando…"));
+    job = await readJob();
+    if (!job?.description) { showError({ error: t("Não encontrei a descrição da vaga nesta página. Role até a descrição e tente de novo.") }); return; }
+    const r = await send({ type: "analyze", job });
+    if (r?.ok) showAnalysis(r.analysis); else showError(r);
+  }
+
+  async function adapt() {
     card.hidden = true;
     setButton("busy", t("Adaptando… (~10 s)"));
-    let job: JobPosting | undefined;
-    try { job = await extract(); } catch { job = undefined; }
+    job = job ?? (await readJob());
     if (!job?.description) { showError({ error: t("Não encontrei a descrição da vaga nesta página. Role até a descrição e tente de novo.") }); return; }
     const r = await send({ type: "adapt", job });
     if (r?.ok) showResult(r); else showError(r);
+  }
+
+  btn.addEventListener("click", () => {
+    if (state === "busy") return;
+    if (state === "done" && savedId) { send({ type: "openPreview", id: savedId }); return; }
+    if (state === "analyzed") { adapt(); return; }
+    analyze();
   });
 
   // SPA (LinkedIn troca de vaga sem recarregar): acompanha a URL e mostra o botão só em página de vaga.
   async function sync() {
+    if (forced) return;
     const onJob = isJobPage();
     if (!onJob) { host.remove(); currentUrl = ""; return; }
     if (!host.isConnected) document.documentElement.append(host);
@@ -146,4 +201,7 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
   }
   sync();
   setInterval(sync, 1000);
+  const ctl: PageButton = { analyze: (j) => { analyze(j); } };
+  g.__cvAdapterButton = ctl;
+  return ctl;
 }

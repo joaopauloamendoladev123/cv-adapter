@@ -1,6 +1,6 @@
 # CV Adapter ATS
 
-Extensão para Chrome e Firefox que lê a vaga aberta no LinkedIn ou na Gupy, adapta o seu CV para maximizar a pontuação ATS, traduz para o idioma da vaga e converte para o padrão regional (Europass na UE). Veja [ARCHITECTURE.md](ARCHITECTURE.md).
+Extensão para Chrome e Firefox que lê a vaga aberta no LinkedIn, Gupy, Indeed, Catho, Vagas.com, InfoJobs ou em qualquer página (texto selecionado), mostra grátis a análise ATS local, adapta o seu CV para maximizar a pontuação ATS, traduz para o idioma da vaga e converte para o padrão regional (Europass na UE). Veja [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Desenvolvimento
 

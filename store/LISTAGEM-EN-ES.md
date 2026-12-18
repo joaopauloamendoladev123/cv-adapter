@@ -8,7 +8,7 @@ As capturas de tela podem ser as mesmas.
 
 **Summary** (até 132 caracteres)
 
-> Tailor your resume to every LinkedIn and Gupy job and raise your score in applicant tracking systems (ATS).
+> Free ATS check on any job post (LinkedIn, Indeed, Gupy and more). Tailor your resume to every job and raise your score in applicant tracking systems (ATS).
 
 **Description**
 
@@ -36,7 +36,7 @@ As capturas de tela podem ser as mesmas.
 
 **Resumen** (até 132 caracteres)
 
-> Adapta tu CV a cada vacante de LinkedIn y Gupy y sube tu puntaje en los sistemas de selección (ATS).
+> Análisis ATS gratis en cualquier vacante (LinkedIn, Indeed, Gupy y más). Adapta tu CV a cada vacante y sube tu puntaje en los sistemas de selección (ATS).
 
 **Descripción**
 

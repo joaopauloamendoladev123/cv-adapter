@@ -30,6 +30,7 @@ const entries = {
   "background/index": "src/background/index.ts",
   "content/linkedin": "src/content/linkedin.ts",
   "content/gupy": "src/content/gupy.ts",
+  "content/generic": "src/content/generic.ts",
   "popup/popup": "src/popup/popup.ts",
   "options/options": "src/options/options.ts",
   "preview/preview": "src/preview/preview.ts",
@@ -64,7 +65,8 @@ for (const target of targets) {
     manifest.permissions.push("identity");
     manifest.host_permissions.push(`${new URL(SUPABASE_URL).origin}/*`);
   }
-  if (EDITION === "cloud") delete manifest.optional_host_permissions;
+  // Produção: só os sites de vaga opcionais (o botão na página, se o usuário permitir); nada de APIs de IA nem localhost.
+  if (EDITION === "cloud") manifest.optional_host_permissions = manifest.optional_host_permissions.filter((o) => !/anthropic|openai|localhost|127\.0\.0\.1/.test(o));
   if (target === "chrome") {
     manifest.background = { service_worker: "background/index.js" };
     // Chave pública fixa: mantém o mesmo ID da extensão em qualquer pasta/computador (a URL de retorno do login

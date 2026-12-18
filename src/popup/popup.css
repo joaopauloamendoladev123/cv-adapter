@@ -31,3 +31,16 @@ main { padding: 14px; display: grid; gap: 12px; }
 .preview { display: grid; gap: 10px; padding: 16px; border: 1px solid #c7d2fe; background: linear-gradient(180deg, #eef2ff, #fff 60%); }
 .preview h2 { font-size: 16px; letter-spacing: -.01em; }
 .pv-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--brand); }
+
+.analysis { display: grid; gap: 8px; padding: 16px; border: 1px solid #c7d2fe; background: linear-gradient(180deg, #eef2ff, #fff 55%); }
+.an-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.an-score { display: flex; align-items: baseline; gap: 4px; }
+.an-score .pill { margin-left: auto; align-self: center; }
+.an-bar { height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
+.an-bar span { display: block; height: 100%; border-radius: 99px; background: var(--brand); transition: width .3s ease; }
+.an-label { font-weight: 600; margin: 2px 0 6px; }
+.chip-miss { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.chip-have { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.pill-low { background: #fef2f2; color: #b91c1c; }
+.pill-mid { background: #fffbeb; color: #b45309; }
+#anOptBox .chips, #anHaveBox .chips { margin-top: 8px; }

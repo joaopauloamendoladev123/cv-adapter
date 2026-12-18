@@ -35,7 +35,7 @@ export interface CV {
   certifications?: { name: string; issuer?: string; date?: string }[];
 }
 
-export type JobSource = "linkedin" | "gupy";
+export type JobSource = "linkedin" | "gupy" | "indeed" | "catho" | "vagas" | "infojobs" | "other";
 
 export interface JobPosting {
   source: JobSource;

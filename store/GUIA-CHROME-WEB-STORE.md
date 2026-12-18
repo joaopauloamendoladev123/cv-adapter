@@ -35,7 +35,7 @@ Tudo o que você precisa colar na loja está neste arquivo. As imagens estão em
   >
   > Como funciona:
   > 1. Entre com sua conta Google e envie seu CV em PDF ou DOCX uma única vez.
-  > 2. Abra uma vaga no LinkedIn ou na Gupy e clique na extensão.
+  > 2. Abra uma vaga no LinkedIn, Gupy, Indeed, Catho, Vagas.com, InfoJobs ou em qualquer site e veja de graça a análise ATS do seu CV.
   > 3. Em cerca de 10 segundos você recebe o CV adaptado, a pontuação ATS antes e depois, e a lista de requisitos da vaga que o seu CV ainda não comprova.
   > 4. Baixe em PDF limpo, em uma coluna, legível pelo ATS.
   >
@@ -61,7 +61,7 @@ Tudo o que você precisa colar na loja está neste arquivo. As imagens estão em
 
 - **Finalidade única:**
 
-  > Adaptar o currículo do usuário aos requisitos da vaga de emprego aberta no LinkedIn ou na Gupy, para melhorar a leitura por sistemas de recrutamento (ATS).
+  > Adaptar o currículo do usuário aos requisitos da vaga de emprego aberta no navegador (LinkedIn, Gupy, Indeed, Catho, Vagas.com, InfoJobs ou outro site), para melhorar a leitura por sistemas de recrutamento (ATS).
 
 - **Justificativas das permissões:**
   - `storage`: guardar no navegador o CV do usuário, a sessão de login e o histórico de CVs adaptados.
