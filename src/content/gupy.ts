@@ -32,4 +32,4 @@ registerExtractor(() => {
     country: ld.country ?? "BR",
     description,
   };
-});
+}, () => /\/jobs?\//.test(location.pathname));

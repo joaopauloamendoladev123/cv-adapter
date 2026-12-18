@@ -2,7 +2,7 @@
 // para que a chave de API nunca fique exposta ao conteúdo do site.
 import { adaptCv } from "../core/adapt";
 import { cloud, CloudError } from "../core/cloud/api";
-import { makeEntry } from "../core/history";
+import { findByJob, makeEntry } from "../core/history";
 import { structureCv } from "../core/import/structure";
 import { createProvider } from "../core/llm/registry";
 import { store } from "../core/storage/store";
@@ -25,9 +25,34 @@ api.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
     cloud.credits().then((r) => sendResponse({ ok: true, balance: r.balance, unlimited: !!r.unlimited, serverVersion: r.serverVersion })).catch((e) => sendResponse({ ok: false, error: String(e?.message ?? e) }));
     return true;
   }
+  // Pedidos do botão dentro da página da vaga (content scripts não abrem abas sozinhos).
+  if (msg?.type === "openPreview") {
+    api.tabs.create({ url: api.runtime.getURL(`preview/preview.html${msg.id ? `?id=${encodeURIComponent(String(msg.id))}` : ""}`) });
+    sendResponse({ ok: true });
+    return;
+  }
+  if (msg?.type === "openOptions") {
+    api.tabs.create({ url: api.runtime.getURL(`options/options.html${msg.hash ? `#${encodeURIComponent(String(msg.hash))}` : ""}`) });
+    sendResponse({ ok: true });
+    return;
+  }
+  if (msg?.type === "openPopupOrOptions") {
+    Promise.resolve((api.action as any)?.openPopup?.())
+      .catch(() => api.tabs.create({ url: api.runtime.getURL("options/options.html#historico") }))
+      .finally(() => sendResponse({ ok: true }));
+    return true;
+  }
+  if (msg?.type === "findSaved") {
+    store.getHistory().then((h) => sendResponse({ ok: true, id: findByJob(h, String(msg.url ?? ""))?.id })).catch(() => sendResponse({ ok: false }));
+    return true;
+  }
   if (msg?.type !== "adapt") return;
   (async () => {
-    const cv = await store.getCv();
+    let cv = await store.getCv();
+    // CV guardado na conta mas ainda não neste navegador (ex.: clicou no botão da página antes de abrir o popup).
+    if (!cv && (await store.getSettings()).providerId === "cloud") {
+      try { cv = (await cloud.getCv()).cv ?? undefined; if (cv) await store.setCv(cv); } catch { /* segue */ }
+    }
     if (!cv) throw new Error("Cadastre seu CV nas opções da extensão primeiro.");
     const job = msg.job as JobPosting;
     const settings = await store.getSettings();

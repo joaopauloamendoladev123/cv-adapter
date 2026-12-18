@@ -47,4 +47,4 @@ registerExtractor(async () => {
     country: ld.country,
     description,
   };
-});
+}, () => !!currentJobId());

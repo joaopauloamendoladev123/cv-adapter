@@ -3,6 +3,10 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.13.0 — 18/12/2026
+- Novo: botão **Adaptar meu CV** dentro da página da vaga (LinkedIn e Gupy), no canto inferior direito. Um clique adapta o CV e mostra a pontuação antes/depois ali mesmo, com atalho para abrir o CV/PDF. Se a vaga já foi adaptada, o botão vira **Ver CV adaptado**. Sem CV, sem login ou sem créditos, ele explica e leva direto para a tela certa.
+- O botão só aparece em páginas de vaga e acompanha a troca de vaga no LinkedIn sem recarregar.
+
 ## 0.12.5 — 17/12/2026
 - Correção: vagas brasileiras podiam gerar o CV em italiano. A detecção de idioma usava palavras comuns ao português e ao italiano ("e", "con", "per"). Agora usa só palavras e acentos exclusivos de cada idioma, e em caso de dúvida mantém o idioma do seu CV. Vaga com local no Brasil ou em Portugal sai em português, a não ser que o texto esteja claramente em outro idioma (ex.: vaga em inglês).
 

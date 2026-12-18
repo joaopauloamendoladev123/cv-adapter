@@ -1,5 +1,6 @@
 // Utilidades compartilhadas pelos extratores de vaga.
 import type { JobPosting } from "../core/types";
+import { mountPageButton } from "./page-button";
 
 export const api: typeof chrome = (globalThis as any).browser ?? chrome;
 
@@ -41,7 +42,8 @@ export function fromJsonLd(): Partial<JobPosting> | undefined {
 }
 
 /** Registra o handler que o popup chama para obter a vaga da aba atual. */
-export function registerExtractor(extract: () => JobPosting | undefined | Promise<JobPosting | undefined>): void {
+export function registerExtractor(extract: () => JobPosting | undefined | Promise<JobPosting | undefined>, isJobPage?: () => boolean): void {
+  if (isJobPage) mountPageButton(isJobPage, extract);
   // Evita registrar duas vezes quando o popup injeta o script numa aba que já o tinha.
   const g = globalThis as any;
   if (g.__cvAdapterExtractor) return;
