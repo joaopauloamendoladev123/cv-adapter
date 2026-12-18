@@ -8,6 +8,7 @@ import { SITE_URL } from "../core/site";
 import { store } from "../core/storage/store";
 import type { CV, HistoryEntry } from "../core/types";
 import { APP_VERSION } from "../version";
+import { locale, plural, t, translateDom } from "../i18n";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,7 +19,7 @@ const HINTS: Record<string, string> = {
   openai: "Crie a chave em platform.openai.com e informe o nome do modelo que quer usar.",
   ollama: 'Instale o Ollama, baixe um modelo (ollama pull <modelo>) e inicie com OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*".',
   mock: "Não usa IA: só acrescenta as palavras-chave ausentes, para testar o fluxo.",
-  cloud: "Entre com sua conta Google. Você ganha 1 adaptação grátis; depois, compre pacotes de créditos.",
+  cloud: t("Entre com sua conta Google. Você ganha 1 adaptação grátis; depois, compre pacotes de créditos."),
 };
 
 for (const p of PROVIDERS) providerSel.append(new Option(p.label, p.id));
@@ -80,22 +81,22 @@ async function refreshAccount() {
   if (!r?.ok) {
     $("balanceNum").textContent = "–";
     $("chipCredits").hidden = true;
-    $("accountMsg").textContent = `Não consegui consultar seus créditos: ${r?.error ?? "erro desconhecido"}`;
+    $("accountMsg").textContent = t("Não consegui consultar seus créditos: {msg}", { msg: r?.error ?? t("erro desconhecido") });
     return;
   }
   $("chipCredits").hidden = false;
-  $("verLine").textContent = `Extensão v${APP_VERSION} · servidor v${r.serverVersion ?? "?"}`;
+  $("verLine").textContent = t("Extensão v{a} · servidor v{b}", { a: APP_VERSION, b: r.serverVersion ?? "?" });
   const mismatch = r.serverVersion && r.serverVersion !== APP_VERSION;
   $("verWarn").hidden = !mismatch;
   if (mismatch) $("verWarn").textContent = `Versões diferentes: extensão ${APP_VERSION}, servidor ${r.serverVersion}. Rode "npm run deploy" e recarregue a extensão.`;
   if (r.unlimited) {
-    $("balanceNum").textContent = "Ilimitadas";
-    $("chipCredits").textContent = "Ilimitado";
-    $("balanceNote").textContent = "Conta de administrador.";
+    $("balanceNum").textContent = t("Ilimitadas");
+    $("chipCredits").textContent = t("Ilimitado");
+    $("balanceNote").textContent = t("Conta de administrador.");
   } else {
     $("balanceNum").textContent = String(r.balance);
-    $("chipCredits").textContent = `${r.balance} ${r.balance === 1 ? "crédito" : "créditos"}`;
-    $("balanceNote").textContent = r.balance > 0 ? "Cada adaptação usa 1 crédito. Se der erro, o crédito volta." : "Seus créditos acabaram. Escolha um pacote abaixo.";
+    $("chipCredits").textContent = plural(r.balance, "{n} crédito", "{n} créditos");
+    $("balanceNote").textContent = r.balance > 0 ? t("Cada adaptação usa 1 crédito. Se der erro, o crédito volta.") : t("Seus créditos acabaram. Escolha um pacote abaixo.");
   }
   $("buyBox").hidden = !!r.unlimited;
   $("adminCard").hidden = !r.unlimited;
@@ -145,13 +146,13 @@ function renderPacks() {
   for (const p of PACKS) {
     const b = document.createElement("button");
     b.className = "pack";
-    const name = document.createElement("strong"); name.textContent = `${p.credits} adaptações`;
+    const name = document.createElement("strong"); name.textContent = t("{n} adaptações", { n: p.credits });
     const price = document.createElement("span"); price.className = "price"; price.textContent = brl(p.price);
-    const unit = document.createElement("span"); unit.className = "muted small"; unit.textContent = `${brl(p.price / p.credits)} por adaptação`;
+    const unit = document.createElement("span"); unit.className = "muted small"; unit.textContent = t("{price} por adaptação", { price: brl(p.price / p.credits) });
     b.append(name, price, unit);
     if (p.price / p.credits < unit10 - 0.001) {
       const best = document.createElement("span"); best.className = "best";
-      best.textContent = `Economize ${Math.round((1 - p.price / p.credits / unit10) * 100)}%`;
+      best.textContent = t("Economize {n}%", { n: Math.round((1 - p.price / p.credits / unit10) * 100) });
       b.prepend(best);
     }
     b.addEventListener("click", () => buy(p.id, b));
@@ -166,7 +167,7 @@ async function buy(pack: string, btn: HTMLButtonElement) {
     const { url } = await cloud.checkout(pack);
     await api.tabs.create({ url });
   } catch (e) {
-    $("accountMsg").textContent = `Não consegui abrir o pagamento: ${(e as Error).message}`;
+    $("accountMsg").textContent = t("Não consegui abrir o pagamento: {msg}", { msg: (e as Error).message });
   } finally { btn.disabled = false; }
 }
 
@@ -174,7 +175,7 @@ $("refreshBal").addEventListener("click", () => refreshAccount());
 renderPacks();
 
 $("login").addEventListener("click", async () => {
-  try { await signIn(); } catch (e) { $("accountMsg").textContent = `Erro no login: ${(e as Error).message}`; return; }
+  try { await signIn(); } catch (e) { $("accountMsg").textContent = t("Erro no login: {msg}", { msg: (e as Error).message }); return; }
   await refreshAccount();
   await syncCv();
   loadHistory();
@@ -188,12 +189,12 @@ $("logout").addEventListener("click", async () => {
   loadHistory();
 });
 
-const LANG: Record<string, string> = { pt: "Português", en: "Inglês", es: "Espanhol", de: "Alemão", fr: "Francês", it: "Italiano" };
+const LANG: Record<string, string> = { pt: t("Português"), en: t("Inglês"), es: t("Espanhol"), de: t("Alemão"), fr: t("Francês"), it: t("Italiano") };
 
 function showCv(cv: CV | undefined) {
   $("cvEmpty").hidden = !!cv;
   $("cvView").hidden = !cv;
-  $("dropTitle").textContent = cv ? "Trocar o CV: arraste outro arquivo ou clique" : "Arraste seu CV aqui ou clique para escolher";
+  $("dropTitle").textContent = cv ? t("Trocar o CV: arraste outro arquivo ou clique") : t("Arraste seu CV aqui ou clique para escolher");
   if (!cv) return;
   $("cvName").textContent = cv.basics.name;
   $("cvHeadline").textContent = cv.basics.headline ?? "";
@@ -206,7 +207,7 @@ function showCv(cv: CV | undefined) {
     const li = document.createElement("li");
     li.append(
       Object.assign(document.createElement("span"), { textContent: `${w.position} · ${w.company}` }),
-      Object.assign(document.createElement("span"), { textContent: `${w.startDate} – ${w.endDate ?? "atual"}` }),
+      Object.assign(document.createElement("span"), { textContent: `${w.startDate} – ${w.endDate ?? t("atual")}` }),
     );
     return li;
   }));
@@ -216,7 +217,7 @@ function parseCv(): CV | undefined {
   const raw = $<HTMLTextAreaElement>("cv").value.trim();
   if (!raw) return undefined;
   const cv = JSON.parse(raw) as CV;
-  if (!cv.basics?.name || !Array.isArray(cv.work)) throw new Error("O CV precisa de basics.name e work[].");
+  if (!cv.basics?.name || !Array.isArray(cv.work)) throw new Error(t("O CV precisa de basics.name e work[]."));
   return cv;
 }
 
@@ -259,10 +260,10 @@ async function saveAll(status: HTMLElement) {
       baseUrl,
     });
     status.className = "status save-status ok";
-    status.textContent = "Tudo salvo.";
+    status.textContent = t("Tudo salvo.");
   } catch (e) {
     status.className = "status save-status error";
-    status.textContent = `Erro: ${(e as Error).message}`;
+    status.textContent = t("Erro: {msg}", { msg: (e as Error).message });
   }
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>(".save")) {
@@ -274,13 +275,13 @@ async function importFile(file: File) {
   status.className = "status";
   const busy = (msg: string) => status.replaceChildren(Object.assign(document.createElement("span"), { className: "spinner dark" }), msg);
   try {
-    busy("Lendo o arquivo…");
+    busy(t("Lendo o arquivo…"));
     const text = await extractText(file);
     $("rawText").textContent = text;
     const settings = await store.getSettings();
-    busy("Organizando seu CV com IA… (cerca de 15 segundos)");
+    busy(t("Organizando seu CV com IA… (cerca de 15 segundos)"));
     const r: any = await api.runtime.sendMessage({ type: "importCv", text });
-    if (!r?.ok) throw new Error(r?.error ?? "Erro desconhecido");
+    if (!r?.ok) throw new Error(r?.error ?? t("Erro desconhecido"));
     const cv = r.cv as CV;
     $<HTMLTextAreaElement>("cv").value = JSON.stringify(cv, null, 2);
     await persistCv(cv);
@@ -288,10 +289,10 @@ async function importFile(file: File) {
     status.textContent =
       settings.providerId === "mock"
         ? "Importado em modo teste (só nome, contato e resumo)."
-        : "CV importado e salvo. Confira os dados abaixo.";
+        : t("CV importado e salvo. Confira os dados abaixo.");
   } catch (e) {
     status.className = "status error";
-    status.textContent = `Erro: ${(e as Error).message}`;
+    status.textContent = t("Erro: {msg}", { msg: (e as Error).message });
   }
 }
 
@@ -311,9 +312,9 @@ drop.addEventListener("drop", (e) => {
 });
 
 $("ver").textContent = `v${APP_VERSION}`;
-$("verLine").textContent = `Extensão v${APP_VERSION}`;
+$("verLine").textContent = t("Extensão v{a}", { a: APP_VERSION });
 const SRC: Record<string, string> = { linkedin: "LinkedIn", gupy: "Gupy" };
-const fmtDate = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fmtDate = (iso: string) => new Date(iso).toLocaleString(locale(), { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Lista do histórico: a da conta (quando logado) junto com a deste navegador. */
 async function loadHistory() {
@@ -325,7 +326,7 @@ async function loadHistory() {
       const { items: remote } = await cloud.history();
       const ids = new Set(remote.map((r) => r.id));
       items = [...remote, ...local.filter((l) => !ids.has(l.id) && l.id.startsWith("local-"))].sort((a, b) => b.at.localeCompare(a.at));
-    } catch (e) { $("histStatus").textContent = `Mostrando só o que está neste navegador (${(e as Error).message}).`; }
+    } catch (e) { $("histStatus").textContent = t("Mostrando só o que está neste navegador ({msg}).", { msg: (e as Error).message }); }
   }
   renderHistory(items);
 }
@@ -335,28 +336,28 @@ function renderHistory(items: HistoryEntry[]) {
   $("histList").replaceChildren(...items.map((e) => {
     const li = document.createElement("li"); li.className = "hist-item";
     const main = document.createElement("div"); main.className = "hist-main";
-    const t = document.createElement("strong");
-    const link = Object.assign(document.createElement("a"), { href: e.job.url, target: "_blank", rel: "noopener", textContent: e.job.title, title: "Abrir a vaga" });
-    t.append(link);
+    const ttl = document.createElement("strong");
+    const link = Object.assign(document.createElement("a"), { href: e.job.url, target: "_blank", rel: "noopener", textContent: e.job.title, title: t("Abrir a vaga") });
+    ttl.append(link);
     const meta = document.createElement("span"); meta.className = "muted small";
     meta.textContent = [e.job.company, SRC[e.job.source] ?? e.job.source, fmtDate(e.at), e.format === "europass" ? "Europass" : ""].filter(Boolean).join(" · ");
-    main.append(t, meta);
+    main.append(ttl, meta);
     const score = document.createElement("div"); score.className = "hist-score";
     score.append(Object.assign(document.createElement("span"), { textContent: `${e.before} → ` }), String(e.after));
-    score.title = "Pontuação ATS antes → depois";
+    score.title = t("Pontuação ATS antes → depois");
     const acts = document.createElement("div"); acts.className = "hist-actions";
-    const open = Object.assign(document.createElement("button"), { className: "btn btn-primary btn-sm", textContent: "Abrir CV" });
+    const open = Object.assign(document.createElement("button"), { className: "btn btn-primary btn-sm", textContent: t("Abrir CV") });
     open.addEventListener("click", () => api.tabs.create({ url: api.runtime.getURL(`preview/preview.html?id=${encodeURIComponent(e.id)}`) }));
-    const del = Object.assign(document.createElement("button"), { className: "btn btn-ghost btn-sm", textContent: "Remover", title: "Tirar da lista" });
+    const del = Object.assign(document.createElement("button"), { className: "btn btn-ghost btn-sm", textContent: t("Remover"), title: t("Tirar da lista") });
     del.addEventListener("click", async () => {
-      if (del.dataset.confirm !== "1") { del.dataset.confirm = "1"; del.textContent = "Confirmar"; return; }
+      if (del.dataset.confirm !== "1") { del.dataset.confirm = "1"; del.textContent = t("Confirmar"); return; }
       del.disabled = true;
       try {
         if (!e.id.startsWith("local-") && (await cloudActive())) await cloud.deleteHistory(e.id);
         await store.removeHistory(e.id);
         li.remove();
         $("histEmpty").hidden = $("histList").children.length > 0;
-      } catch (err) { $("histStatus").textContent = `Não consegui remover: ${(err as Error).message}`; del.disabled = false; }
+      } catch (err) { $("histStatus").textContent = t("Não consegui remover: {msg}", { msg: (err as Error).message }); del.disabled = false; }
     });
     acts.append(open, del);
     li.append(main, score, acts);
@@ -369,7 +370,7 @@ $("privacyLink").hidden = !CLOUD_CONFIGURED;
 cloudActive().then((on) => ($("deleteData").hidden = !on));
 $("deleteData").addEventListener("click", async () => {
   const b = $<HTMLButtonElement>("deleteData");
-  if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Clique de novo para apagar seu CV e todo o histórico da conta"; return; }
+  if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = t("Clique de novo para apagar seu CV e todo o histórico da conta"); return; }
   b.disabled = true;
   try {
     await cloud.deleteData();
@@ -377,10 +378,11 @@ $("deleteData").addEventListener("click", async () => {
     $<HTMLTextAreaElement>("cv").value = "";
     showCv(undefined);
     renderHistory([]);
-    b.textContent = "Dados apagados. Seus créditos continuam na conta.";
-  } catch (e) { b.textContent = `Não consegui apagar: ${(e as Error).message}`; b.disabled = false; }
+    b.textContent = t("Dados apagados. Seus créditos continuam na conta.");
+  } catch (e) { b.textContent = t("Não consegui apagar: {msg}", { msg: (e as Error).message }); b.disabled = false; }
 });
 
+translateDom();
 load().then(syncCv).then(loadHistory);
 if (location.hash === "#historico") setTimeout(() => $("historico").scrollIntoView({ behavior: "smooth" }), 300);
 

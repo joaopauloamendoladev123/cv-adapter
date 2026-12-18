@@ -3,6 +3,7 @@
 import type { JobPosting } from "../core/types";
 import { previewText } from "../core/preview-text";
 import { api } from "./common";
+import { plural, t } from "../i18n";
 
 type Extract = () => JobPosting | undefined | Promise<JobPosting | undefined>;
 type State = "idle" | "busy" | "done" | "error";
@@ -72,7 +73,7 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
     ico.innerHTML = s === "busy" ? `<span class="spin"></span>` : ICON;
   };
   const closeBtn = () => {
-    const x = Object.assign(document.createElement("button"), { className: "x", textContent: "×", title: "Fechar" });
+    const x = Object.assign(document.createElement("button"), { className: "x", textContent: "×", title: t("Fechar") });
     x.addEventListener("click", () => { card.hidden = true; });
     return x;
   };
@@ -91,41 +92,41 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
     const score = el("div", "score");
     score.append(el("span", "num before", String(before.score)), el("span", "muted", "→"), el("span", "num", String(after.score)), el("span", "pill", d > 0 ? `+${d}` : d === 0 ? "=" : String(d)));
     const actions = el("div", "actions");
-    actions.append(action("Abrir CV / PDF", true, () => send({ type: "openPreview", id: savedId })), action("Detalhes", false, () => send({ type: "openPopupOrOptions" })));
-    const extra = typeof r.balance === "number" && !r.unlimited ? el("p", "muted", `${r.balance} ${r.balance === 1 ? "crédito restante" : "créditos restantes"}`) : el("span", "");
-    showCard(el("p", "title", "Seu CV está pronto"), el("p", "muted", "Pontuação ATS para esta vaga"), score, extra, actions);
-    setButton("done", "Ver CV adaptado");
+    actions.append(action(t("Abrir CV / PDF"), true, () => send({ type: "openPreview", id: savedId })), action(t("Detalhes"), false, () => send({ type: "openPopupOrOptions" })));
+    const extra = typeof r.balance === "number" && !r.unlimited ? el("p", "muted", plural(r.balance, "{n} crédito restante", "{n} créditos restantes")) : el("span", "");
+    showCard(el("p", "title", t("Seu CV está pronto")), el("p", "muted", t("Pontuação ATS para esta vaga")), score, extra, actions);
+    setButton("done", t("Ver CV adaptado"));
   }
 
   function showError(r: any) {
-    setButton("error", "Adaptar meu CV");
-    const msg = String(r?.error ?? "Erro desconhecido");
+    setButton("error", t("Adaptar meu CV"));
+    const msg = String(r?.error ?? t("Erro desconhecido"));
     const actions = el("div", "actions");
     if (r?.code === "no_credits") {
-      actions.append(action("Comprar adaptações", true, () => send({ type: "openOptions", hash: "packs" })));
+      actions.append(action(t("Comprar adaptações"), true, () => send({ type: "openOptions", hash: "packs" })));
       if (r.preview) {
-        const t = previewText(r.preview);
+        const pv = previewText(r.preview);
         const chips = el("div", "chips");
-        chips.append(...t.terms.map((m) => el("span", "chip", m)));
-        showCard(el("p", "tag", "Prévia grátis"), el("p", "title", t.headline), el("p", "muted", t.detail), chips, actions, el("p", "muted small", "Seus créditos acabaram. Pacotes a partir de R$ 12,90."));
-      } else showCard(el("p", "title", "Seus créditos acabaram"), el("p", "muted", "Compre um pacote para continuar adaptando."), actions);
-    } else if (/cv/i.test(msg) && /cadastre|cadastr/i.test(msg)) {
-      actions.append(action("Cadastrar meu CV", true, () => send({ type: "openOptions" })));
-      showCard(el("p", "title", "Falta seu CV"), el("p", "muted", "Cadastre seu CV uma vez e depois é só clicar aqui em cada vaga."), actions);
-    } else if (/login|sess|token|auth|entrar/i.test(msg) || r?.code === "unauthorized") {
-      actions.append(action("Entrar com Google", true, () => send({ type: "openOptions" })));
-      showCard(el("p", "title", "Entre na sua conta"), el("p", "muted", "Faça login com Google para ganhar 1 adaptação grátis."), actions);
-    } else showCard(el("p", "title", "Não deu certo"), el("p", "err", msg));
+        chips.append(...pv.terms.map((m) => el("span", "chip", m)));
+        showCard(el("p", "tag", t("Prévia grátis")), el("p", "title", pv.headline), el("p", "muted", pv.detail), chips, actions, el("p", "muted small", t("Seus créditos acabaram. Pacotes a partir de R$ 12,90.")));
+      } else showCard(el("p", "title", t("Seus créditos acabaram")), el("p", "muted", t("Compre um pacote para continuar adaptando.")), actions);
+    } else if (r?.code === "no_cv" || (/cv/i.test(msg) && /cadastr/i.test(msg))) {
+      actions.append(action(t("Cadastrar meu CV"), true, () => send({ type: "openOptions" })));
+      showCard(el("p", "title", t("Falta seu CV")), el("p", "muted", t("Cadastre seu CV uma vez e depois é só clicar aqui em cada vaga.")), actions);
+    } else if (r?.code === "login" || r?.code === "unauthorized" || /login|sess|token|auth/i.test(msg)) {
+      actions.append(action(t("Entrar com Google"), true, () => send({ type: "openOptions" })));
+      showCard(el("p", "title", t("Entre na sua conta")), el("p", "muted", t("Faça login com Google para ganhar 1 adaptação grátis.")), actions);
+    } else showCard(el("p", "title", t("Não deu certo")), el("p", "err", msg));
   }
 
   btn.addEventListener("click", async () => {
     if (state === "busy") return;
     if (state === "done" && savedId) { send({ type: "openPreview", id: savedId }); return; }
     card.hidden = true;
-    setButton("busy", "Adaptando… (~10 s)");
+    setButton("busy", t("Adaptando… (~10 s)"));
     let job: JobPosting | undefined;
     try { job = await extract(); } catch { job = undefined; }
-    if (!job?.description) { showError({ error: "Não encontrei a descrição da vaga nesta página. Role até a descrição e tente de novo." }); return; }
+    if (!job?.description) { showError({ error: t("Não encontrei a descrição da vaga nesta página. Role até a descrição e tente de novo.") }); return; }
     const r = await send({ type: "adapt", job });
     if (r?.ok) showResult(r); else showError(r);
   });
@@ -139,9 +140,9 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
     currentUrl = location.href;
     card.hidden = true;
     savedId = undefined;
-    setButton("idle", "Adaptar meu CV");
+    setButton("idle", t("Adaptar meu CV"));
     const r = await send({ type: "findSaved", url: location.href });
-    if (r?.ok && r.id && location.href === currentUrl) { savedId = r.id; setButton("done", "Ver CV adaptado"); }
+    if (r?.ok && r.id && location.href === currentUrl) { savedId = r.id; setButton("done", t("Ver CV adaptado")); }
   }
   sync();
   setInterval(sync, 1000);

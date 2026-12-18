@@ -3,6 +3,12 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.16.0 — 18/12/2026
+- **Interface em português, inglês e espanhol**, escolhida pelo idioma do navegador (outros idiomas veem inglês). Vale para o popup, as opções, a página do CV adaptado e o botão na vaga.
+- Nome e descrição da extensão na loja em cada idioma (`_locales`). Textos da ficha da loja em inglês e espanhol em `store/LISTAGEM-EN-ES.md`.
+- As observações da IA para o candidato saem no idioma da interface. O CV continua no idioma da vaga.
+- O painel do administrador e as opções da versão de desenvolvimento continuam só em português.
+
 ## 0.15.0 — 18/12/2026
 - **Prévia grátis antes de pagar:** sem créditos, o popup e o botão na vaga mostram quanto o CV atual pontua na vaga e quais requisitos obrigatórios ele não mostra, com o botão para comprar. Usa o modelo barato (Haiku) e não gasta crédito. Limite de 20 por dia.
 - **Baixar em Word (.docx):** além do PDF. O arquivo é simples, sem tabelas nem colunas, para os ATS lerem bem.

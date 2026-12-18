@@ -90,6 +90,7 @@ for (const target of targets) {
     cpSync(`src/${page}`, `${out}/${page}`);
   }
   cpSync("icons", `${out}/icons`, { recursive: true });
+  cpSync("_locales", `${out}/_locales`, { recursive: true });
   mkdirSync(`${out}/vendor`, { recursive: true });
   cpSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", `${out}/vendor/pdf.worker.min.mjs`);
   console.log(`✔ ${out}`);

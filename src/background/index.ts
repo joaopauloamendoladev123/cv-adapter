@@ -7,6 +7,8 @@ import { structureCv } from "../core/import/structure";
 import { createProvider } from "../core/llm/registry";
 import { store } from "../core/storage/store";
 import type { JobPosting } from "../core/types";
+import { lang, t } from "../i18n";
+import { currentSession } from "../core/cloud/auth";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 
@@ -53,16 +55,17 @@ api.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
     if (!cv && (await store.getSettings()).providerId === "cloud") {
       try { cv = (await cloud.getCv()).cv ?? undefined; if (cv) await store.setCv(cv); } catch { /* segue */ }
     }
-    if (!cv) throw new Error("Cadastre seu CV nas opções da extensão primeiro.");
+    if (!cv) throw Object.assign(new Error(t("Cadastre seu CV nas opções da extensão primeiro.")), { code: "no_cv" });
     const job = msg.job as JobPosting;
     const settings = await store.getSettings();
+    if (settings.providerId === "cloud" && !(await currentSession())) throw Object.assign(new Error(t("Faça login nas opções da extensão.")), { code: "login" });
     let result, balance: number | null | undefined, unlimited = false, historyId: string | undefined;
     if (settings.providerId === "cloud") {
-      const r = await cloud.adapt(cv, job);
+      const r = await cloud.adapt(cv, job, lang());
       ({ result, balance, historyId } = r);
       unlimited = !!r.unlimited;
     }
-    else result = await adaptCv(cv, job, createProvider(settings));
+    else result = await adaptCv(cv, job, createProvider(settings), lang());
     const entry = makeEntry(historyId ?? `local-${Date.now()}`, job, result);
     await store.setLastJob(job);
     await store.setLastResult(result);
@@ -71,7 +74,7 @@ api.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
   })()
     .then(({ result, balance, unlimited, entry }) => sendResponse({ ok: true, result, balance, unlimited, entry }))
     .catch(async (e) => {
-      const code = e instanceof CloudError ? e.code : undefined;
+      const code = e instanceof CloudError ? e.code : (e as any)?.code;
       // Sem créditos: mostra de graça quanto o CV atual pontua nesta vaga, para o usuário ver o que ganha comprando.
       let preview;
       if (code === "no_credits") {

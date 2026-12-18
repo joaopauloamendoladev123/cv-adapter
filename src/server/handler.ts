@@ -240,7 +240,7 @@ async function route(req: Request, deps: Deps): Promise<Response> {
     }
     const { llm, usage } = deps.adaptLlm();
     try {
-      const result = await adaptCv(cv, job, llm);
+      const result = await adaptCv(cv, job, llm, typeof body?.uiLang === "string" ? body.uiLang : "pt");
       const historyId = await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage(), job: jobRef(job), result });
       return json(200, { result, historyId, ...credit(balance) });
     } catch (e) {

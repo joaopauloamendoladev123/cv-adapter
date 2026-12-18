@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "CV Adapter ATS",
-  "version": "0.15.0",
-  "description": "Adapta seu CV aos requisitos da vaga, traduz e converte para o padrão regional (ex.: Europass).",
+  "name": "__MSG_appName__",
+  "version": "0.16.0",
+  "description": "__MSG_appDescription__",
   "permissions": [
     "storage",
     "activeTab",
@@ -14,7 +14,7 @@
   ],
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "Adaptar CV para esta vaga",
+    "default_title": "__MSG_actionTitle__",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",
@@ -57,5 +57,6 @@
     "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
-  }
+  },
+  "default_locale": "pt_BR"
 }

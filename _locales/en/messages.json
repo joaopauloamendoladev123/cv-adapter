@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "CV Adapter ATS"
+  },
+  "appDescription": {
+    "message": "Tailors your resume to each job's requirements, translates it and converts it to the regional format (e.g. Europass)."
+  },
+  "actionTitle": {
+    "message": "Tailor my resume to this job"
+  }
+}

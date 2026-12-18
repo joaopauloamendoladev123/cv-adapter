@@ -22,7 +22,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 
 export const cloud = {
   credits: () => call<{ balance: number | null; unlimited?: boolean; serverVersion?: string }>("credits"),
-  adapt: (cv: CV, job: JobPosting) => call<{ result: AdaptationResult; historyId?: string; balance: number | null; unlimited?: boolean }>("adapt", { cv, job }),
+  adapt: (cv: CV, job: JobPosting, uiLang?: string) => call<{ result: AdaptationResult; historyId?: string; balance: number | null; unlimited?: boolean }>("adapt", { cv, job, uiLang }),
   history: () => call<{ items: HistoryEntry[] }>("history"),
   historyItem: (id: string) => call<{ item: HistoryEntry }>(`history?id=${encodeURIComponent(id)}`),
   deleteHistory: (id: string) => call<{ ok: true }>("history-delete", { id }),

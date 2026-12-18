@@ -1714,7 +1714,7 @@ PARTE 2 \u2014 Reescreva o CV para maximizar a ader\xEAncia a esses termos:
    {"keywords": [{"term": "...", "aliases": ["..."], "required": true, "kind": "hard"}],
     "cv": <CV no mesmo schema>, "notes": [<observa\xE7\xF5es para o candidato>]}
    Nas notes, diga quais requisitos obrigat\xF3rios o candidato n\xE3o comprova, para ele decidir se tem e quer acrescentar.
-   Escreva as notes SEMPRE em portugu\xEAs do Brasil (s\xE3o para o candidato, n\xE3o para o recrutador), mesmo que o CV esteja em outro idioma.
+   Escreva as notes no idioma de "notesLanguage" (pt = portugu\xEAs do Brasil, en = ingl\xEAs, es = espanhol): s\xE3o para o candidato, n\xE3o para o recrutador, mesmo que o CV esteja em outro idioma.
    N\xE3o comente nas notes palavras de cultura, benef\xEDcios ou dom\xEDnio da empresa.`;
 var PT_PLACE = /\b(brasil|brazil|portugal|s[aã]o paulo|rio de janeiro|belo horizonte|curitiba|porto alegre|recife|salvador|fortaleza|bras[ií]lia|campinas|florian[oó]polis|lisboa|porto)\b|remoto|h[ií]brido|presencial/i;
 function pickTargetLanguage(cv, job) {
@@ -1729,13 +1729,14 @@ ${job.description}`, fallback);
 }
 var fallbackKeywords = (job) => extractKeywords(`${job.title}
 ${job.description}`, 20).map((term) => ({ term }));
-async function adaptCv(cv, job, llm) {
+async function adaptCv(cv, job, llm, notesLanguage = "pt") {
   const targetLanguage = pickTargetLanguage(cv, job);
   const format = chooseFormat(job);
   const raw = await llm.complete({
     system: SYSTEM_PROMPT,
     user: JSON.stringify({
       targetLanguage,
+      notesLanguage: ["pt", "en", "es"].includes(notesLanguage) ? notesLanguage : "pt",
       outputFormat: format,
       job: { title: job.title, company: job.company, location: job.location, description: job.description },
       cv
@@ -1887,7 +1888,7 @@ var jobRef = (j) => ({ source: j.source, url: j.url, title: j.title, company: j.
 var SITE_URL = "https://joaopauloamendoladev123.github.io/cv-adapter/site";
 
 // src/version.ts
-var APP_VERSION = "0.15.0";
+var APP_VERSION = "0.16.0";
 
 // src/core/packs.ts
 var PACKS = [
@@ -2141,7 +2142,7 @@ async function route(req, deps) {
     }
     const { llm, usage } = deps.adaptLlm();
     try {
-      const result = await adaptCv(cv, job, llm);
+      const result = await adaptCv(cv, job, llm, typeof body?.uiLang === "string" ? body.uiLang : "pt");
       const historyId = await deps.logAdaptation({ userId, jobUrl: job.url, status: "ok", usage: usage(), job: jobRef(job), result });
       return json(200, { result, historyId, ...credit(balance) });
     } catch (e) {

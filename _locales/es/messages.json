@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "CV Adapter ATS"
+  },
+  "appDescription": {
+    "message": "Adapta tu CV a los requisitos de cada vacante, lo traduce y lo convierte al formato regional (p. ej., Europass)."
+  },
+  "actionTitle": {
+    "message": "Adaptar mi CV a esta vacante"
+  }
+}

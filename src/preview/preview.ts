@@ -9,6 +9,7 @@ import { sanitizeCvHtml } from "../core/formats/sanitize";
 import { writeLetter, splitQuestions } from "../core/letter";
 import { createProvider } from "../core/llm/registry";
 import { store } from "../core/storage/store";
+import { t } from "../i18n";
 import type { AdaptationResult, HistoryEntry } from "../core/types";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
@@ -80,7 +81,7 @@ function toast(msg: string) {
 
 (async () => {
   const { result, entry } = await loadResult();
-  if (!result) return void (document.body.textContent = "CV não encontrado. Ele pode ter sido removido do histórico.");
+  if (!result) return void (document.body.textContent = t("CV não encontrado. Ele pode ter sido removido do histórico."));
   const doc = new DOMParser().parseFromString(renderCv(result.cv, result.format), "text/html");
   const style = doc.createElement("style");
   style.textContent = SCREEN_CSS;
@@ -100,18 +101,19 @@ function toast(msg: string) {
   if (result.editedHtml) cv.innerHTML = sanitizeCvHtml(result.editedHtml);
 
   // ---------- barra ----------
-  const forJob = entry ? ` para ${entry.job.title}${entry.job.company ? ` · ${entry.job.company}` : ""}` : "";
-  const title = h("div", { className: "t", title: `CV adaptado${forJob}` }, `CV adaptado${forJob}`,
-    h("span", { textContent: result.format === "europass" ? "Formato Europass" : "Formato ATS padrão" }));
-  const bEdit = h("button", { className: "b", textContent: "✎ Editar texto" });
-  const bSave = h("button", { className: "b ok", textContent: "Salvar alterações", hidden: true });
-  const bCancel = h("button", { className: "b", textContent: "Cancelar", hidden: true });
-  const bRestore = h("button", { className: "b", textContent: "Voltar ao original", hidden: !result.editedHtml });
-  const editHint = h("span", { className: "cva-edit-hint", textContent: "Clique no texto do CV para editar", hidden: true });
-  const bLetter = h("button", { className: "b", textContent: "Carta de apresentação" });
-  const bWord = h("button", { className: "b", textContent: "Baixar Word" });
-  const bPdf = h("button", { className: "b primary", textContent: "Baixar PDF" });
-  bPdf.title = "Abre a impressão: escolha \"Salvar como PDF\"";
+  const forJob = entry ? `${entry.job.title}${entry.job.company ? ` · ${entry.job.company}` : ""}` : "";
+  const heading = forJob ? t("CV adaptado para {job}", { job: forJob }) : t("CV adaptado");
+  const title = h("div", { className: "t", title: heading }, heading,
+    h("span", { textContent: result.format === "europass" ? t("Formato Europass") : t("Formato ATS padrão") }));
+  const bEdit = h("button", { className: "b", textContent: t("✎ Editar texto") });
+  const bSave = h("button", { className: "b ok", textContent: t("Salvar alterações"), hidden: true });
+  const bCancel = h("button", { className: "b", textContent: t("Cancelar"), hidden: true });
+  const bRestore = h("button", { className: "b", textContent: t("Voltar ao original"), hidden: !result.editedHtml });
+  const editHint = h("span", { className: "cva-edit-hint", textContent: t("Clique no texto do CV para editar"), hidden: true });
+  const bLetter = h("button", { className: "b", textContent: t("Carta de apresentação") });
+  const bWord = h("button", { className: "b", textContent: t("Baixar Word") });
+  const bPdf = h("button", { className: "b primary", textContent: t("Baixar PDF") });
+  bPdf.title = t("Abre a impressão: escolha \"Salvar como PDF\"");
   const bar = h("div", { className: "cva-bar" }, title,
     h("div", { className: "r" }, editHint, bEdit, bSave, bCancel, bRestore, h("span", { className: "sep" }), bLetter, bWord, bPdf));
   document.body.prepend(bar);
@@ -144,20 +146,20 @@ function toast(msg: string) {
     const html = sanitizeCvHtml(cv.innerHTML);
     cv.innerHTML = html;
     setEditing(false);
-    try { await persist(html); bRestore.hidden = false; toast("Alterações salvas no seu histórico."); }
-    catch (e) { toast(`Salvo neste navegador, mas não na conta: ${(e as Error).message}`); }
+    try { await persist(html); bRestore.hidden = false; toast(t("Alterações salvas no seu histórico.")); }
+    catch (e) { toast(t("Salvo neste navegador, mas não na conta: {msg}", { msg: (e as Error).message })); }
   };
   bRestore.onclick = async () => {
-    if (bRestore.dataset.confirm !== "1") { bRestore.dataset.confirm = "1"; bRestore.textContent = "Clique de novo para confirmar"; setTimeout(() => { bRestore.dataset.confirm = ""; bRestore.textContent = "Voltar ao original"; }, 3000); return; }
+    if (bRestore.dataset.confirm !== "1") { bRestore.dataset.confirm = "1"; bRestore.textContent = t("Clique de novo para confirmar"); setTimeout(() => { bRestore.dataset.confirm = ""; bRestore.textContent = t("Voltar ao original"); }, 3000); return; }
     cv.innerHTML = originalHtml;
     bRestore.hidden = true;
-    try { await persist(null); toast("Voltou ao CV gerado originalmente."); } catch { /* fica local */ }
+    try { await persist(null); toast(t("Voltou ao CV gerado originalmente.")); } catch { /* fica local */ }
   };
 
   // ---------- downloads ----------
   bPdf.onclick = () => {
     if (!document.querySelector(".cva-pdf-hint"))
-      document.body.append(h("div", { className: "cva-pdf-hint", textContent: "Na janela que abrir, escolha Destino: \"Salvar como PDF\". Não use \"Microsoft Print to PDF\": ele gera uma imagem que o ATS não consegue ler." }));
+      document.body.append(h("div", { className: "cva-pdf-hint", textContent: t("Na janela que abrir, escolha Destino: \"Salvar como PDF\". Não use \"Microsoft Print to PDF\": ele gera uma imagem que o ATS não consegue ler.") }));
     setTimeout(() => print(), 50);
   };
   bWord.onclick = async () => {
@@ -167,7 +169,7 @@ function toast(msg: string) {
       const a = h("a", { href: URL.createObjectURL(blob), download: `${fileTitle}.docx` });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    } catch (e) { toast(`Não consegui gerar o Word: ${(e as Error).message}`); }
+    } catch (e) { toast(t("Não consegui gerar o Word: {msg}", { msg: (e as Error).message })); }
     finally { bWord.disabled = false; }
   };
 
@@ -177,37 +179,37 @@ function toast(msg: string) {
   bLetter.onclick = () => { panel.hidden = !panel.hidden; document.body.classList.toggle("panel-open", !panel.hidden); if (!panel.hidden) renderPanel(); };
 
   const copyBtn = (text: string) => {
-    const b = h("button", { className: "b", textContent: "Copiar" });
-    b.onclick = async () => { await navigator.clipboard.writeText(text); b.textContent = "Copiado ✓"; setTimeout(() => (b.textContent = "Copiar"), 1800); };
+    const b = h("button", { className: "b", textContent: t("Copiar") });
+    b.onclick = async () => { await navigator.clipboard.writeText(text); b.textContent = t("Copiado ✓"); setTimeout(() => (b.textContent = t("Copiar")), 1800); };
     return b;
   };
 
   function renderPanel(error?: { msg: string; locked?: boolean }) {
     const L = result!.letter;
-    const close = h("button", { className: "b", textContent: "Fechar" });
+    const close = h("button", { className: "b", textContent: t("Fechar") });
     close.onclick = () => bLetter.click();
     const head = document.createElement("div");
     head.style.cssText = "display:flex;justify-content:space-between;align-items:center";
-    head.append(h("h2", { textContent: "Carta de apresentação" }), close);
+    head.append(h("h2", { textContent: t("Carta de apresentação") }), close);
     const kids: Node[] = [head];
     if (L) {
       kids.push(h("div", { className: "box" }, h("div", { className: "txt", textContent: L.letter }), copyBtn(L.letter)));
       for (const a of L.answers) kids.push(h("div", { className: "box" }, h("div", { className: "q", textContent: a.question }), h("div", { className: "txt", textContent: a.answer }), copyBtn(a.answer)));
-      kids.push(h("p", { textContent: "Quer outra versão ou tem mais perguntas? Cole abaixo e gere de novo." }));
+      kids.push(h("p", { textContent: t("Quer outra versão ou tem mais perguntas? Cole abaixo e gere de novo.") }));
     } else {
-      kids.push(h("p", { textContent: "Escrevemos uma carta curta usando só o que está no seu CV, focada nos requisitos desta vaga. Se a candidatura tiver perguntas (como na Gupy), cole uma por linha e respondemos também." }));
+      kids.push(h("p", { textContent: t("Escrevemos uma carta curta usando só o que está no seu CV, focada nos requisitos desta vaga. Se a candidatura tiver perguntas (como na Gupy), cole uma por linha e respondemos também.") }));
     }
-    const ta = h("textarea", { placeholder: "Opcional: perguntas da candidatura, uma por linha.\nEx.: Por que você quer trabalhar conosco?" });
-    const go = h("button", { className: "b primary", textContent: L ? "Gerar de novo" : "Gerar carta" });
+    const ta = h("textarea", { placeholder: t("Opcional: perguntas da candidatura, uma por linha.\nEx.: Por que você quer trabalhar conosco?") });
+    const go = h("button", { className: "b primary", textContent: L ? t("Gerar de novo") : t("Gerar carta") });
     kids.push(ta, go);
     if (error?.locked) {
-      const buy = h("button", { className: "b primary", textContent: "Ver pacotes" });
+      const buy = h("button", { className: "b primary", textContent: t("Ver pacotes") });
       buy.onclick = () => api.tabs.create({ url: api.runtime.getURL("options/options.html#packs") });
-      kids.push(h("div", { className: "lock" }, h("p", { textContent: "A carta de apresentação e as respostas das perguntas vêm junto com os pacotes de adaptações. Depois da primeira compra, é só gerar, sem gastar crédito." }), buy));
+      kids.push(h("div", { className: "lock" }, h("p", { textContent: t("A carta de apresentação e as respostas das perguntas vêm junto com os pacotes de adaptações. Depois da primeira compra, é só gerar, sem gastar crédito.") }), buy));
     } else if (error) kids.push(h("p", { className: "err", textContent: error.msg }));
     panel.replaceChildren(...kids);
     go.onclick = async () => {
-      go.disabled = true; go.textContent = "Escrevendo… (~15 s)";
+      go.disabled = true; go.textContent = t("Escrevendo… (~15 s)");
       try {
         let letter;
         if (entry && !entry.id.startsWith("local-")) letter = (await cloud.letter(entry.id, ta.value)).letter;

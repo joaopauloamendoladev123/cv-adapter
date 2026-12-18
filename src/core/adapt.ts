@@ -33,7 +33,7 @@ PARTE 2 — Reescreva o CV para maximizar a aderência a esses termos:
    {"keywords": [{"term": "...", "aliases": ["..."], "required": true, "kind": "hard"}],
     "cv": <CV no mesmo schema>, "notes": [<observações para o candidato>]}
    Nas notes, diga quais requisitos obrigatórios o candidato não comprova, para ele decidir se tem e quer acrescentar.
-   Escreva as notes SEMPRE em português do Brasil (são para o candidato, não para o recrutador), mesmo que o CV esteja em outro idioma.
+   Escreva as notes no idioma de "notesLanguage" (pt = português do Brasil, en = inglês, es = espanhol): são para o candidato, não para o recrutador, mesmo que o CV esteja em outro idioma.
    Não comente nas notes palavras de cultura, benefícios ou domínio da empresa.`;
 
 /** Países/locais de língua portuguesa: vaga aí sai em português, salvo se a descrição for claramente de outro idioma. */
@@ -54,7 +54,7 @@ export function pickTargetLanguage(cv: CV, job: JobPosting): string {
 const fallbackKeywords = (job: JobPosting): JobKeyword[] =>
   extractKeywords(`${job.title}\n${job.description}`, 20).map((term) => ({ term }));
 
-export async function adaptCv(cv: CV, job: JobPosting, llm: LlmProvider): Promise<AdaptationResult> {
+export async function adaptCv(cv: CV, job: JobPosting, llm: LlmProvider, notesLanguage = "pt"): Promise<AdaptationResult> {
   const targetLanguage = pickTargetLanguage(cv, job);
   const format = chooseFormat(job);
 
@@ -62,6 +62,7 @@ export async function adaptCv(cv: CV, job: JobPosting, llm: LlmProvider): Promis
     system: SYSTEM_PROMPT,
     user: JSON.stringify({
       targetLanguage,
+      notesLanguage: ["pt", "en", "es"].includes(notesLanguage) ? notesLanguage : "pt",
       outputFormat: format,
       job: { title: job.title, company: job.company, location: job.location, description: job.description },
       cv,

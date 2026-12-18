@@ -6,6 +6,7 @@ import { store } from "../core/storage/store";
 import { previewText } from "../core/preview-text";
 import type { AdaptationResult, HistoryEntry, JobPosting } from "../core/types";
 import { APP_VERSION } from "../version";
+import { locale, plural, t, translateDom } from "../i18n";
 
 const api: typeof chrome = (globalThis as any).browser ?? chrome;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -36,7 +37,7 @@ async function jobFromSelection(tab: chrome.tabs.Tab): Promise<JobPosting | unde
   const text = String(res?.result ?? "").trim();
   if (text.length < 100) return undefined;
   const host = new URL(tab.url ?? "https://x").hostname;
-  return { source: host.includes("gupy") ? "gupy" : "linkedin", url: tab.url ?? "", title: tab.title ?? "Vaga", description: text };
+  return { source: host.includes("gupy") ? "gupy" : "linkedin", url: tab.url ?? "", title: tab.title ?? t("Vaga"), description: text };
 }
 
 const SOURCE_LABEL: Record<string, string> = { linkedin: "LinkedIn", gupy: "Gupy" };
@@ -65,7 +66,7 @@ async function restoreSaved(j: JobPosting) {
   if (e?.result && job === j && !result) showResult(e);
 }
 
-const fmtDate = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const fmtDate = (iso: string) => new Date(iso).toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 let ready = { cv: false, login: true };
 function refreshAdaptButton() {
@@ -75,10 +76,10 @@ function refreshAdaptButton() {
 function showCredits(r: { balance?: number | null; unlimited?: boolean }) {
   const el = $("credits");
   el.hidden = false;
-  if (r.unlimited) { el.className = "pill pill-brand"; el.textContent = "Ilimitado"; return; }
+  if (r.unlimited) { el.className = "pill pill-brand"; el.textContent = t("Ilimitado"); return; }
   const n = r.balance ?? 0;
   el.className = n > 0 ? "pill pill-ok" : "pill pill-muted";
-  el.textContent = `${n} ${n === 1 ? "crédito" : "créditos"}`;
+  el.textContent = plural(n, "{n} crédito", "{n} créditos");
 }
 
 function versionCheck(server?: string) {
@@ -115,7 +116,7 @@ async function init() {
     return;
   } catch (e) {
     const msg = (e as Error).message;
-    if (msg && msg !== "Site não suportado") $("jobHelp").textContent = `Não consegui ler esta vaga automaticamente (${msg}). Selecione o texto da descrição na página e abra a extensão de novo.`;
+    if (msg && msg !== "Site não suportado") $("jobHelp").textContent = t("Não consegui ler esta vaga automaticamente ({msg}). Selecione o texto da descrição na página e abra a extensão de novo.", { msg });
   }
   // Leitura automática falhou: oferece usar o texto selecionado na página.
   try {
@@ -136,12 +137,12 @@ function setBusy(busy: boolean, label: string) {
 $("adapt").addEventListener("click", async () => {
   $("error").textContent = "";
   $("preview").hidden = true;
-  setBusy(true, "Adaptando seu CV…");
+  setBusy(true, t("Adaptando seu CV…"));
   const r: any = await api.runtime.sendMessage({ type: "adapt", job });
-  setBusy(false, "Adaptar novamente");
+  setBusy(false, t("Adaptar novamente"));
   if (!r?.ok) {
     if (r?.code === "no_credits") {
-      $("adaptLabel").textContent = "Adaptar meu CV para esta vaga";
+      $("adaptLabel").textContent = t("Adaptar meu CV para esta vaga");
       const buy = (e: Event) => { e.preventDefault(); api.tabs.create({ url: api.runtime.getURL("options/options.html#packs") }); };
       if (r.preview) {
         const t = previewText(r.preview);
@@ -151,13 +152,13 @@ $("adapt").addEventListener("click", async () => {
         $("preview").hidden = false;
         $("pvBuy").onclick = buy;
       } else {
-        $("error").textContent = "Seus créditos acabaram. ";
+        $("error").textContent = t("Seus créditos acabaram.") + " ";
         const a = document.createElement("a");
-        a.href = "#"; a.textContent = "Comprar mais adaptações";
+        a.href = "#"; a.textContent = t("Comprar mais adaptações");
         a.addEventListener("click", buy);
         $("error").append(a);
       }
-    } else $("error").textContent = r?.error ?? "Erro desconhecido";
+    } else $("error").textContent = r?.error ?? t("Erro desconhecido");
     return;
   }
   if (r.unlimited || typeof r.balance === "number") showCredits(r);
@@ -167,19 +168,19 @@ $("adapt").addEventListener("click", async () => {
 function showResult(e: HistoryEntry) {
   result = e.result!;
   entryId = e.id;
-  $("savedAt").textContent = `Gerado em ${fmtDate(e.at)} · guardado no seu histórico`;
-  $("adaptLabel").textContent = "Adaptar novamente";
+  $("savedAt").textContent = t("Gerado em {date} · guardado no seu histórico", { date: fmtDate(e.at) });
+  $("adaptLabel").textContent = t("Adaptar novamente");
   const { before, after } = result;
   $("before").textContent = `${before.score}`;
   $("after").textContent = `${after.score}`;
   const d = after.score - before.score;
-  $("delta").textContent = d > 0 ? `+${d} pontos` : d === 0 ? "sem mudança" : `${d} pontos`;
+  $("delta").textContent = d > 0 ? t("+{n} pontos", { n: d }) : d === 0 ? t("sem mudança") : t("{n} pontos", { n: d });
   $("delta").className = d > 0 ? "pill pill-ok" : "pill pill-muted";
   $("barBefore").style.width = `${Math.min(before.score, after.score)}%`;
   $("barAfter").style.width = `${after.score}%`;
   const total = after.matched.length + after.missing.length;
-  $("coverage").textContent = `Seu CV agora cobre ${after.matched.length} de ${total} termos que o ATS procura nesta vaga (antes: ${before.matched.length}).`;
-  $("format").textContent = result.format === "europass" ? "Formato Europass" : "Formato ATS padrão";
+  $("coverage").textContent = t("Seu CV agora cobre {a} de {total} termos que o ATS procura nesta vaga (antes: {b}).", { a: after.matched.length, total, b: before.matched.length });
+  $("format").textContent = result.format === "europass" ? t("Formato Europass") : t("Formato ATS padrão");
   $("missing").replaceChildren(...after.missing.map((m) => Object.assign(document.createElement("span"), { className: "chip", textContent: m })));
   $("missingBox").hidden = after.missing.length === 0;
   $("notes").replaceChildren(...result.notes.map((n) => Object.assign(document.createElement("li"), { textContent: n })));
@@ -201,6 +202,7 @@ for (const id of ["options", "goCv", "goLogin"]) {
   });
 }
 
+translateDom();
 $("ver").textContent = `v${APP_VERSION}`;
 init();
 
