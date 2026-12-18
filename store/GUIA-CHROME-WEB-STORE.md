@@ -46,7 +46,7 @@ Tudo o que você precisa colar na loja está neste arquivo. As imagens estão em
   > • Usa o formato Europass para vagas na União Europeia.
   > • Guarda todos os CVs adaptados no seu histórico.
   >
-  > Preço: 3 adaptações grátis ao criar a conta. Depois, pacotes avulsos pagos por Pix ou cartão no Mercado Pago: 10 adaptações por R$ 12,90 ou 30 por R$ 34,90. Sem assinatura. Se uma adaptação der erro, o crédito volta.
+  > Preço: 1 adaptação grátis ao criar a conta. Depois, pacotes avulsos pagos por Pix ou cartão no Mercado Pago: 10 adaptações por R$ 12,90 ou 30 por R$ 34,90. Sem assinatura. Se uma adaptação der erro, o crédito volta.
   >
   > Privacidade: seu CV é usado só para gerar as adaptações. Não vendemos dados nem compartilhamos com recrutadores. Você pode apagar seus dados a qualquer momento nas opções da extensão.
 
@@ -98,7 +98,7 @@ Tudo o que você precisa colar na loja está neste arquivo. As imagens estão em
 
 Se a loja pedir instruções de teste, escreva:
 
-> Faça login com qualquer conta Google (são 3 adaptações grátis). Envie um CV em PDF nas opções da extensão, abra qualquer vaga em linkedin.com/jobs ou em uma página *.gupy.io e clique no ícone da extensão > "Adaptar meu CV para esta vaga".
+> Faça login com qualquer conta Google (1 adaptação grátis por conta). Envie um CV em PDF nas opções da extensão, abra qualquer vaga em linkedin.com/jobs ou em uma página *.gupy.io e clique no ícone da extensão > "Adaptar meu CV para esta vaga".
 
 ---
 

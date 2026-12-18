@@ -18,7 +18,7 @@ const HINTS: Record<string, string> = {
   openai: "Crie a chave em platform.openai.com e informe o nome do modelo que quer usar.",
   ollama: 'Instale o Ollama, baixe um modelo (ollama pull <modelo>) e inicie com OLLAMA_ORIGINS="chrome-extension://*,moz-extension://*".',
   mock: "Não usa IA: só acrescenta as palavras-chave ausentes, para testar o fluxo.",
-  cloud: "Entre com sua conta Google. Você ganha 3 adaptações grátis; depois, compre pacotes de créditos.",
+  cloud: "Entre com sua conta Google. Você ganha 1 adaptação grátis; depois, compre pacotes de créditos.",
 };
 
 for (const p of PROVIDERS) providerSel.append(new Option(p.label, p.id));

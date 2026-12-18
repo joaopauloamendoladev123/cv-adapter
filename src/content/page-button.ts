@@ -102,7 +102,7 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
       showCard(el("p", "title", "Falta seu CV"), el("p", "muted", "Cadastre seu CV uma vez e depois é só clicar aqui em cada vaga."), actions);
     } else if (/login|sess|token|auth|entrar/i.test(msg) || r?.code === "unauthorized") {
       actions.append(action("Entrar com Google", true, () => send({ type: "openOptions" })));
-      showCard(el("p", "title", "Entre na sua conta"), el("p", "muted", "Faça login com Google para usar suas 3 adaptações grátis."), actions);
+      showCard(el("p", "title", "Entre na sua conta"), el("p", "muted", "Faça login com Google para ganhar 1 adaptação grátis."), actions);
     } else showCard(el("p", "title", "Não deu certo"), el("p", "err", msg));
   }
 

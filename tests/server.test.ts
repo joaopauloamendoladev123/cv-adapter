@@ -129,3 +129,19 @@ describe("login", () => {
     expect(() => sessionFromRedirect("https://id.chromiumapp.org/#error=access_denied&error_description=Negado")).toThrow("Negado");
   });
 });
+
+describe("uso gratuito", () => {
+  it("contas novas ganham 1 adaptação (migração mais recente e textos)", async () => {
+    // @ts-expect-error tipos do Node não estão instalados (o projeto é de navegador)
+    const fs: any = await import("node:fs");
+    const { FREE_ADAPTATIONS } = await import("../src/core/packs");
+    expect(FREE_ADAPTATIONS).toBe(1);
+    const dir = "server/supabase/migrations";
+    const last = fs.readdirSync(dir).filter((f: string) => fs.readFileSync(`${dir}/${f}`, "utf8").includes("grant_signup_bonus()")).sort().pop()!;
+    const sql = fs.readFileSync(`${dir}/${last}`, "utf8");
+    expect(sql).toMatch(/values \(new\.id, 1\)/);
+    expect(sql).toMatch(/values \(new\.id, 1, 'signup_bonus'\)/);
+    for (const f of ["src/popup/popup.html", "src/options/options.html", "src/options/options.ts", "src/content/page-button.ts", "site/index.html"])
+      expect(fs.readFileSync(f, "utf8")).not.toMatch(/3 adapta[çc][õo]es gr[áa]tis/);
+  });
+});

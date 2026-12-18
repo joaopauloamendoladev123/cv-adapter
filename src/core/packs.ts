@@ -1,3 +1,6 @@
+/** Adaptações grátis ao criar a conta (o valor real vem da migração 20261218000000_free_one.sql). */
+export const FREE_ADAPTATIONS = 1;
+
 // Pacotes de créditos à venda (decisão de 15/12/2026). Preço em reais.
 export interface Pack { id: string; credits: number; price: number; title: string }
 

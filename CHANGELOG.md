@@ -3,6 +3,9 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.14.0 — 18/12/2026
+- Uso gratuito passa de 3 para **1 adaptação** por conta nova (migração `20261218000000_free_one.sql`). Contas já criadas mantêm o saldo atual. Textos da extensão, do site e da loja atualizados.
+
 ## 0.13.0 — 18/12/2026
 - Novo: botão **Adaptar meu CV** dentro da página da vaga (LinkedIn e Gupy), no canto inferior direito. Um clique adapta o CV e mostra a pontuação antes/depois ali mesmo, com atalho para abrir o CV/PDF. Se a vaga já foi adaptada, o botão vira **Ver CV adaptado**. Sem CV, sem login ou sem créditos, ele explica e leva direto para a tela certa.
 - O botão só aparece em páginas de vaga e acompanha a troca de vaga no LinkedIn sem recarregar.

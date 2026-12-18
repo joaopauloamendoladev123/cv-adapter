@@ -4,7 +4,7 @@ Guarda os créditos, autentica com Google e chama a IA com a **nossa** chave (qu
 
 | Peça | Arquivo |
 |---|---|
-| Banco: créditos (3 grátis no cadastro), extrato, adaptações, importações | `supabase/migrations/20261215000000_credits.sql` |
+| Banco: créditos (1 grátis no cadastro), extrato, adaptações, importações | `supabase/migrations/20261215000000_credits.sql` |
 | Função `api`: `GET /credits`, `POST /adapt` (debita 1 crédito, devolve se falhar), `POST /import-cv` (grátis, 10/dia) | `supabase/functions/api/index.ts` + `app.js` (gerado por `npm run server:build`) |
 | Contas admin (uso ilimitado, `set_admin`) | `supabase/migrations/20261215100000_admin.sql` |
 | Lógica testável (independente do Supabase) | `src/server/handler.ts`, testes em `tests/server.test.ts` |
