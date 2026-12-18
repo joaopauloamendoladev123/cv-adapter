@@ -70,6 +70,14 @@ api.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
     return { result, balance, unlimited, entry };
   })()
     .then(({ result, balance, unlimited, entry }) => sendResponse({ ok: true, result, balance, unlimited, entry }))
-    .catch((e) => sendResponse({ ok: false, error: String(e?.message ?? e), code: e instanceof CloudError ? e.code : undefined }));
+    .catch(async (e) => {
+      const code = e instanceof CloudError ? e.code : undefined;
+      // Sem créditos: mostra de graça quanto o CV atual pontua nesta vaga, para o usuário ver o que ganha comprando.
+      let preview;
+      if (code === "no_credits") {
+        try { const cv = await store.getCv(); if (cv) preview = (await cloud.preview(cv, msg.job)).preview; } catch { /* sem prévia */ }
+      }
+      sendResponse({ ok: false, error: String(e?.message ?? e), code, preview });
+    });
   return true; // resposta assíncrona
 });

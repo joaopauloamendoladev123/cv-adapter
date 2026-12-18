@@ -98,7 +98,45 @@ async function refreshAccount() {
     $("balanceNote").textContent = r.balance > 0 ? "Cada adaptação usa 1 crédito. Se der erro, o crédito volta." : "Seus créditos acabaram. Escolha um pacote abaixo.";
   }
   $("buyBox").hidden = !!r.unlimited;
+  $("adminCard").hidden = !r.unlimited;
+  if (r.unlimited) loadAdmin();
 }
+
+const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+function kpi(k: string, v: string, sub = "") {
+  const d = document.createElement("div"); d.className = "kpi";
+  d.append(Object.assign(document.createElement("span"), { className: "k", textContent: k }), Object.assign(document.createElement("span"), { className: "v", textContent: v }), Object.assign(document.createElement("span"), { className: "s", textContent: sub }));
+  return d;
+}
+async function loadAdmin() {
+  $("adminStatus").textContent = "Carregando…";
+  try {
+    const s = await cloud.adminStats(Number($<HTMLSelectElement>("adminDays").value));
+    $("adminStatus").textContent = "";
+    const a = s.adaptations;
+    const total = a.ok + a.failed;
+    const perAdapt = a.ok ? a.costUsd / a.ok : 0;
+    $("adminKpis").replaceChildren(
+      kpi("Receita", brl(s.sales.revenue), `${s.sales.count} ${s.sales.count === 1 ? "venda" : "vendas"} · ${s.sales.credits} créditos`),
+      kpi("Adaptações", String(a.ok), total ? `${Math.round((a.failed / total) * 100)}% com erro (${a.failed})` : "nenhuma ainda"),
+      kpi("Custo de IA", usd(a.costUsd), a.ok ? `${usd(perAdapt)} por adaptação` : ""),
+      kpi("Usuários", String(s.users.total), `${s.users.new} novos no período`),
+    );
+    const max = Math.max(1, ...s.perDay.map((d) => d.ok + d.failed));
+    $("adminChart").replaceChildren(...s.perDay.map((d) => {
+      const bar = document.createElement("div"); bar.className = "bar";
+      bar.style.height = `${((d.ok + d.failed) / max) * 100}%`;
+      bar.title = `${d.day.split("-").reverse().join("/")}: ${d.ok} ok, ${d.failed} com erro, ${d.sales} vendas`;
+      for (const [cls, n] of [["ok", d.ok], ["fail", d.failed]] as const) if (n) { const seg = document.createElement("span"); seg.className = cls; seg.style.flex = String(n); bar.append(seg); }
+      return bar;
+    }));
+    $("adminErrors").replaceChildren(...(s.recentErrors.length ? s.recentErrors : [{ at: "", jobUrl: "Nenhum erro no período 🎉" }]).map((e) =>
+      Object.assign(document.createElement("li"), { textContent: e.at ? `${new Date(e.at).toLocaleString("pt-BR")} · ${e.jobUrl ?? "(sem link)"}` : e.jobUrl })));
+  } catch (e) {
+    $("adminStatus").textContent = `Não consegui carregar o painel: ${(e as Error).message}`;
+  }
+}
+$("adminDays").addEventListener("change", () => loadAdmin());
 
 function renderPacks() {
   const box = $("packs");

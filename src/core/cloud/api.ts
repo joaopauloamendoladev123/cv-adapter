@@ -1,4 +1,6 @@
 // Cliente do servidor em nuvem: adaptação e importação cobradas/limitadas por conta.
+import type { JobPreview } from "../analyze";
+import type { AdminStats } from "../../server/handler";
 import { API_BASE, SUPABASE_ANON_KEY } from "../../config";
 import type { AdaptationResult, CV, HistoryEntry, JobPosting } from "../types";
 import { getAccessToken } from "./auth";
@@ -28,5 +30,9 @@ export const cloud = {
   getCv: () => call<{ cv: CV | null }>("cv"),
   saveCv: (cv: CV) => call<{ ok: true }>("cv", { cv }),
   importCv: (text: string) => call<{ cv: CV }>("import-cv", { text }),
+  preview: (cv: CV, job: JobPosting) => call<{ preview: JobPreview }>("preview", { cv, job }),
+  letter: (id: string, questions: string) => call<{ letter: NonNullable<AdaptationResult["letter"]> }>("letter", { id, questions }),
+  saveEdit: (id: string, editedHtml: string | null) => call<{ ok: true }>("history-update", { id, editedHtml }),
+  adminStats: (days = 30) => call<AdminStats>(`admin-stats?days=${days}`),
   checkout: (pack: string) => call<{ url: string }>("checkout", { pack }),
 };

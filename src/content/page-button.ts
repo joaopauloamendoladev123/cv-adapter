@@ -1,6 +1,7 @@
 // Botão "Adaptar meu CV" dentro da própria página da vaga (LinkedIn e Gupy).
 // Fica num Shadow DOM fechado: o CSS do site não o afeta e o site não lê o que está dentro.
 import type { JobPosting } from "../core/types";
+import { previewText } from "../core/preview-text";
 import { api } from "./common";
 
 type Extract = () => JobPosting | undefined | Promise<JobPosting | undefined>;
@@ -32,12 +33,18 @@ const CSS = `
 .a { flex: 1; border: 0; border-radius: 10px; padding: 9px 10px; font: 600 13px/1 inherit; cursor: pointer; }
 .a.primary { background: #4f46e5; color: #fff; }
 .a.ghost { background: #eef2ff; color: #4f46e5; }
+.tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #4f46e5; margin: 0 0 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.chip { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.small { font-size: 12px; margin: 8px 0 0; }
+.card p { margin: 0 0 4px; }
 .x { position: absolute; top: 6px; right: 8px; border: 0; background: none; color: #94a3b8; font-size: 18px; cursor: pointer; line-height: 1; }
 `;
 
 const ICON = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="m9 14 2 2 4-4"/></svg>`;
 
-const send = (msg: unknown): Promise<any> => api.runtime.sendMessage(msg).catch((e: unknown) => ({ ok: false, error: String((e as Error)?.message ?? e) }));
+const send = (msg: unknown): Promise<any> =>
+  Promise.resolve().then(() => api.runtime.sendMessage(msg)).catch((e: unknown) => ({ ok: false, error: String((e as Error)?.message ?? e) }));
 
 export function mountPageButton(isJobPage: () => boolean, extract: Extract): void {
   // No LinkedIn a barra de mensagens fica no canto inferior direito: sobe o botão para não cobri-la.
@@ -96,7 +103,12 @@ export function mountPageButton(isJobPage: () => boolean, extract: Extract): voi
     const actions = el("div", "actions");
     if (r?.code === "no_credits") {
       actions.append(action("Comprar adaptações", true, () => send({ type: "openOptions", hash: "packs" })));
-      showCard(el("p", "title", "Seus créditos acabaram"), el("p", "muted", "Compre um pacote para continuar adaptando."), actions);
+      if (r.preview) {
+        const t = previewText(r.preview);
+        const chips = el("div", "chips");
+        chips.append(...t.terms.map((m) => el("span", "chip", m)));
+        showCard(el("p", "tag", "Prévia grátis"), el("p", "title", t.headline), el("p", "muted", t.detail), chips, actions, el("p", "muted small", "Seus créditos acabaram. Pacotes a partir de R$ 12,90."));
+      } else showCard(el("p", "title", "Seus créditos acabaram"), el("p", "muted", "Compre um pacote para continuar adaptando."), actions);
     } else if (/cv/i.test(msg) && /cadastre|cadastr/i.test(msg)) {
       actions.append(action("Cadastrar meu CV", true, () => send({ type: "openOptions" })));
       showCard(el("p", "title", "Falta seu CV"), el("p", "muted", "Cadastre seu CV uma vez e depois é só clicar aqui em cada vaga."), actions);

@@ -27,3 +27,7 @@ main { padding: 14px; display: grid; gap: 12px; }
 .notes { margin: 0; padding-left: 18px; color: var(--ink-2); display: grid; gap: 4px; }
 .notes:empty { display: none; }
 .saved-at { margin: 0 0 8px; }
+
+.preview { display: grid; gap: 10px; padding: 16px; border: 1px solid #c7d2fe; background: linear-gradient(180deg, #eef2ff, #fff 60%); }
+.preview h2 { font-size: 16px; letter-spacing: -.01em; }
+.pv-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--brand); }

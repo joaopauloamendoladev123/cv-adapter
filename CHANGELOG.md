@@ -3,6 +3,14 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.15.0 — 18/12/2026
+- **Prévia grátis antes de pagar:** sem créditos, o popup e o botão na vaga mostram quanto o CV atual pontua na vaga e quais requisitos obrigatórios ele não mostra, com o botão para comprar. Usa o modelo barato (Haiku) e não gasta crédito. Limite de 20 por dia.
+- **Baixar em Word (.docx):** além do PDF. O arquivo é simples, sem tabelas nem colunas, para os ATS lerem bem.
+- **Editar antes de baixar:** botão "Editar texto" no CV adaptado. As alterações ficam salvas no histórico e na conta, e dá para voltar ao original. O PDF e o Word saem com as edições.
+- **Carta de apresentação e respostas da candidatura:** gera uma carta curta e responde às perguntas coladas (ex.: Gupy), só com fatos do CV. Liberada para quem já comprou um pacote, sem gastar crédito. Limite de 15 por dia.
+- **Painel do administrador** nas opções (só para conta admin): receita, vendas, adaptações por dia, taxa de erro, custo de IA e usuários.
+- Servidor: rotas `preview`, `letter`, `history-update` e `admin-stats`, e migração `20261218100000_extras.sql`.
+
 ## 0.14.0 — 18/12/2026
 - Uso gratuito passa de 3 para **1 adaptação** por conta nova (migração `20261218000000_free_one.sql`). Contas já criadas mantêm o saldo atual. Textos da extensão, do site e da loja atualizados.
 

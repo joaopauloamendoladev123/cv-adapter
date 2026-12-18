@@ -89,6 +89,15 @@
       <ul id="histList" class="hist-list"></ul>
     </section>
 
+    <section id="adminCard" class="card step" hidden>
+      <div class="step-head"><span class="step-n">⚙</span><div><h2>Painel do administrador</h2><p class="muted small">Só você vê isto. Números da conta de produção.</p></div>
+        <select id="adminDays" class="admin-days"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select></div>
+      <div id="adminStatus" class="status"></div>
+      <div id="adminKpis" class="kpis"></div>
+      <div id="adminChart" class="admin-chart" aria-label="Adaptações por dia"></div>
+      <details id="adminErrBox"><summary>Erros recentes</summary><ul id="adminErrors" class="admin-errors"></ul></details>
+    </section>
+
     <section id="providerCard" class="card step" hidden>
       <div class="step-head"><span class="step-n">3</span><div><h2>Inteligência artificial</h2><p class="muted small">Versão de desenvolvimento: escolha quem faz a adaptação.</p></div></div>
       <div class="grid2">

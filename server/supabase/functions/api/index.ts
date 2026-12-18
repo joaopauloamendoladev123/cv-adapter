@@ -1,9 +1,9 @@
-// Supabase Edge Function "api": rotas GET /credits, GET|POST /cv, POST /adapt e POST /import-cv.
+// Supabase Edge Function "api": rotas de créditos, CV, adaptação, prévia, carta, histórico, pagamento e painel de admin.
 // Segredos (supabase secrets set ...): ANTHROPIC_API_KEY, ADAPT_MODEL (padrão claude-sonnet-5-5),
 // IMPORT_MODEL (padrão claude-haiku-5-5), MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET (Mercado Pago). SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já vêm do ambiente.
 import { createClient } from "npm:@supabase/supabase-js@2";
 // @deno-types="./app.d.ts"
-import { AnthropicProvider, handle, mercadoPagoClient, type Deps } from "./app.js";
+import { AnthropicProvider, finishStats, handle, mercadoPagoClient, type Deps } from "./app.js";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -86,6 +86,24 @@ const deps: Deps = {
     const { error } = await admin.from("adaptations").update({ hidden: true }).eq("user_id", userId).eq("id", id);
     if (error) throw new Error(`history: ${error.message}`);
   },
+  registerUsage: (u, kind, limit) => rpc<number>("register_usage", { p_user: u, p_kind: kind, p_daily_limit: limit }),
+  async hasPurchased(userId) {
+    const { count, error } = await admin.from("credit_ledger").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("reason", "purchase");
+    if (error) throw new Error(`ledger: ${error.message}`);
+    return (count ?? 0) > 0;
+  },
+  async updateHistoryResult(userId, id, patch) {
+    if (!/^\d+$/.test(id)) return false;
+    const { data, error } = await admin.from("adaptations").select("result").eq("user_id", userId).eq("id", id).eq("hidden", false).maybeSingle();
+    if (error) throw new Error(`history: ${error.message}`);
+    if (!data?.result) return false;
+    const result = { ...data.result, ...patch };
+    for (const k of Object.keys(patch)) if ((patch as any)[k] === undefined) delete (result as any)[k];
+    const u = await admin.from("adaptations").update({ result }).eq("user_id", userId).eq("id", id);
+    if (u.error) throw new Error(`history: ${u.error.message}`);
+    return true;
+  },
+  adminStats: async (days) => finishStats(await rpc<any>("admin_stats", { p_days: days }), ADAPT_MODEL),
   adaptLlm() {
     const llm = new AnthropicProvider({ providerId: "anthropic", apiKey, model: ADAPT_MODEL });
     return {

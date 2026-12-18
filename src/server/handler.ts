@@ -1,6 +1,8 @@
 // Lógica do servidor (independente de plataforma): autentica, cobra crédito, chama a IA e registra uso.
 // O ponto de entrada da Supabase Edge Function só injeta as dependências reais.
 import { adaptCv } from "../core/adapt";
+import { previewJob } from "../core/analyze";
+import { splitQuestions, writeLetter } from "../core/letter";
 import { structureCv } from "../core/import/structure";
 import type { LlmProvider } from "../core/llm/provider";
 import { jobRef } from "../core/history";
@@ -44,9 +46,48 @@ export interface Deps {
     baseUrl: string;
   };
   addPurchaseCredits(userId: string, credits: number, paymentId: string): Promise<number>;
+  /** Conta um uso grátis limitado por dia (kind: "preview" | "letter"); lança "usage_limit" acima do limite. */
+  registerUsage(userId: string, kind: string, dailyLimit: number): Promise<number>;
+  /** Já comprou algum pacote? (carta de apresentação é benefício de quem comprou) */
+  hasPurchased(userId: string): Promise<boolean>;
+  /** Mescla campos no resultado guardado de um CV adaptado (edição, carta). */
+  updateHistoryResult(userId: string, id: string, patch: Partial<AdaptationResult>): Promise<boolean>;
+  /** Números do painel de admin. */
+  adminStats(days: number): Promise<AdminStats>;
 }
 
-export const LIMITS = { cvBytes: 60_000, jobChars: 20_000, importChars: 40_000, importsPerDay: 10, historyItems: 100 };
+/** Preço por milhão de tokens (US$) do modelo de adaptação, para estimar o custo no painel. */
+export const MODEL_PRICES: Record<string, { in: number; out: number }> = {
+  "claude-sonnet-5-5": { in: 2, out: 10 }, "claude-haiku-5-5": { in: 0.1, out: 0.5 }, "claude-opus-5-5": { in: 4, out: 20 },
+};
+
+/** Completa os números crus do banco: receita (R$) pela tabela de pacotes e custo (US$) pelos tokens. */
+export function finishStats(raw: any, model: string): AdminStats {
+  const byCredits: Record<string, number> = raw?.sales?.byCredits ?? {};
+  const revenue = Object.entries(byCredits).reduce((sum, [credits, n]) => sum + (PACKS.find((p) => p.credits === Number(credits))?.price ?? 0) * Number(n), 0);
+  const price = MODEL_PRICES[model] ?? MODEL_PRICES["claude-sonnet-5-5"];
+  const a = raw?.adaptations ?? {};
+  const costUsd = ((a.inputTokens ?? 0) * price.in + (a.outputTokens ?? 0) * price.out) / 1e6;
+  return {
+    days: raw?.days ?? 0,
+    users: raw?.users ?? { total: 0, new: 0 },
+    sales: { count: raw?.sales?.count ?? 0, credits: raw?.sales?.credits ?? 0, revenue: Math.round(revenue * 100) / 100 },
+    adaptations: { ok: a.ok ?? 0, failed: a.failed ?? 0, inputTokens: a.inputTokens ?? 0, outputTokens: a.outputTokens ?? 0, costUsd: Math.round(costUsd * 100) / 100 },
+    perDay: raw?.perDay ?? [],
+    recentErrors: raw?.recentErrors ?? [],
+  };
+}
+
+export interface AdminStats {
+  days: number;
+  users: { total: number; new: number };
+  sales: { count: number; credits: number; revenue: number };
+  adaptations: { ok: number; failed: number; inputTokens: number; outputTokens: number; costUsd: number };
+  perDay: { day: string; ok: number; failed: number; sales: number }[];
+  recentErrors: { at: string; jobUrl?: string }[];
+}
+
+export const LIMITS = { cvBytes: 60_000, jobChars: 20_000, importChars: 40_000, importsPerDay: 10, historyItems: 100, previewsPerDay: 20, lettersPerDay: 15, editedHtmlChars: 150_000 };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -84,6 +125,12 @@ async function route(req: Request, deps: Deps): Promise<Response> {
   if (!userId) return json(401, { error: "unauthorized", message: "Faça login para continuar." });
 
   if (route === "credits" && req.method === "GET") return json(200, { ...credit(await deps.getBalance(userId)), serverVersion: APP_VERSION });
+  if (route === "admin-stats" && req.method === "GET") {
+    if ((await deps.getBalance(userId)) >= 0) return json(403, { error: "forbidden", message: "Só para administradores." });
+    const days = Math.min(Math.max(Number(new URL(req.url).searchParams.get("days")) || 30, 1), 365);
+    return json(200, await deps.adminStats(days));
+  }
+
   if (route === "cv" && req.method === "GET") return json(200, { cv: await deps.getCv(userId) });
   if (route === "history" && req.method === "GET") {
     const id = new URL(req.url).searchParams.get("id");
@@ -138,6 +185,45 @@ async function route(req: Request, deps: Deps): Promise<Response> {
     catch (e) { if ((e as Error).message?.includes("import_limit")) return json(429, { error: "import_limit", message: "Limite diário de importações atingido." }); throw e; }
     try { return json(200, { cv: await structureCv(text, deps.importLlm()) }); }
     catch (e) { return json(502, { error: "llm_failed", message: (e as Error).message }); }
+  }
+
+  if (route === "preview") {
+    const cv = body?.cv as CV | undefined;
+    const job = body?.job as JobPosting | undefined;
+    if (!cv?.basics || !job?.description) return json(400, { error: "bad_request", message: "Envie cv e job." });
+    if (JSON.stringify(cv).length > LIMITS.cvBytes || job.description.length > LIMITS.jobChars) return json(413, { error: "too_large", message: "CV ou vaga grandes demais." });
+    try { await deps.registerUsage(userId, "preview", LIMITS.previewsPerDay); }
+    catch (e) { if ((e as Error).message?.includes("usage_limit")) return json(429, { error: "usage_limit", message: "Limite diário de prévias atingido." }); throw e; }
+    try { return json(200, { preview: await previewJob(cv, job, deps.importLlm()) }); }
+    catch (e) { return json(502, { error: "llm_failed", message: (e as Error).message }); }
+  }
+
+  if (route === "history-update") {
+    const id = String(body?.id ?? "");
+    const html = body?.editedHtml;
+    if (!id || (html !== null && typeof html !== "string") || (html?.length ?? 0) > LIMITS.editedHtmlChars) return json(400, { error: "bad_request", message: "Envie id e editedHtml (até 150 mil caracteres)." });
+    const ok = await deps.updateHistoryResult(userId, id, { editedHtml: html ?? undefined });
+    return ok ? json(200, { ok: true }) : json(404, { error: "not_found" });
+  }
+
+  if (route === "letter") {
+    const id = String(body?.id ?? "");
+    const unlimited = (await deps.getBalance(userId)) < 0;
+    if (!unlimited && !(await deps.hasPurchased(userId)))
+      return json(402, { error: "letter_locked", message: "A carta de apresentação vem junto com os pacotes de adaptações. Compre um pacote para liberar." });
+    const entry = await deps.getHistory(userId, id);
+    if (!entry?.result) return json(404, { error: "not_found", message: "CV adaptado não encontrado." });
+    try { await deps.registerUsage(userId, "letter", LIMITS.lettersPerDay); }
+    catch (e) { if ((e as Error).message?.includes("usage_limit")) return json(429, { error: "usage_limit", message: "Limite diário de cartas atingido." }); throw e; }
+    const questions = splitQuestions(String(body?.questions ?? ""));
+    const r = entry.result;
+    const job = { ...entry.job, requirements: [...r.after.matched, ...r.after.missing] };
+    try {
+      const out = await writeLetter(r.cv, job, questions, deps.adaptLlm().llm);
+      const letter = { ...out, at: new Date().toISOString() };
+      await deps.updateHistoryResult(userId, id, { letter });
+      return json(200, { letter });
+    } catch (e) { return json(502, { error: "llm_failed", message: (e as Error).message }); }
   }
 
   if (route === "adapt") {

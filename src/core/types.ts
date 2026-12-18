@@ -65,6 +65,10 @@ export interface AdaptationResult {
   before: AtsReport;
   after: AtsReport;
   notes: string[];
+  /** HTML do CV depois que o usuário editou na prévia (substitui o gerado a partir de `cv`). */
+  editedHtml?: string;
+  /** Carta de apresentação e respostas da candidatura, se geradas. */
+  letter?: { letter: string; answers: { question: string; answer: string }[]; at: string };
 }
 
 /** Vaga resumida guardada junto de cada CV adaptado (sem a descrição inteira). */

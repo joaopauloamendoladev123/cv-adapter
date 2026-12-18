@@ -25,6 +25,10 @@ function fakeDeps(start = 3, opts: { failLlm?: boolean } = {}) {
     saveCv: async (_u, cv) => void (state.cv = cv),
     adaptLlm: () => ({ llm: opts.failLlm ? { id: "x", complete: async () => "não é json" } : new MockProvider(), usage: () => ({ model: "mock" }) }),
     importLlm: () => new MockProvider(),
+    registerUsage: async (_u, kind, lim) => { const n = ((state as any)[`use_${kind}`] ?? 0); if (n >= lim) throw new Error("usage_limit"); (state as any)[`use_${kind}`] = n + 1; return lim - n - 1; },
+    hasPurchased: async () => state.paid.size > 0,
+    updateHistoryResult: async (_u, id, patch) => { const l = state.logs[Number(id) - 1]; if (!l?.result) return false; Object.assign(l.result, patch); return true; },
+    adminStats: async (days) => ({ days, users: { total: 1, new: 1 }, sales: { count: state.paid.size, credits: 0, revenue: 0 }, adaptations: { ok: state.logs.filter((l) => l.status === "ok").length, failed: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 }, perDay: [], recentErrors: [] }),
   };
   return { deps, state };
 }
@@ -132,7 +136,7 @@ describe("login", () => {
 
 describe("uso gratuito", () => {
   it("contas novas ganham 1 adaptação (migração mais recente e textos)", async () => {
-    // @ts-expect-error tipos do Node não estão instalados (o projeto é de navegador)
+    // @ts-ignore tipos do Node não estão instalados (o projeto é de navegador)
     const fs: any = await import("node:fs");
     const { FREE_ADAPTATIONS } = await import("../src/core/packs");
     expect(FREE_ADAPTATIONS).toBe(1);

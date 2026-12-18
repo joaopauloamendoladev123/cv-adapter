@@ -23,9 +23,22 @@ export interface Deps {
     baseUrl: string;
   };
   addPurchaseCredits(userId: string, credits: number, paymentId: string): Promise<number>;
+  registerUsage(userId: string, kind: string, dailyLimit: number): Promise<number>;
+  hasPurchased(userId: string): Promise<boolean>;
+  updateHistoryResult(userId: string, id: string, patch: Record<string, any>): Promise<boolean>;
+  adminStats(days: number): Promise<AdminStats>;
+}
+export interface AdminStats {
+  days: number;
+  users: { total: number; new: number };
+  sales: { count: number; credits: number; revenue: number };
+  adaptations: { ok: number; failed: number; inputTokens: number; outputTokens: number; costUsd: number };
+  perDay: { day: string; ok: number; failed: number; sales: number }[];
+  recentErrors: { at: string; jobUrl?: string }[];
 }
 export declare const LIMITS: { cvBytes: number; jobChars: number; importChars: number; importsPerDay: number };
 export declare const APP_VERSION: string;
+export declare function finishStats(raw: any, model: string): AdminStats;
 export declare function mercadoPagoClient(accessToken: string, fetchFn?: typeof fetch): {
   createPreference(body: unknown): Promise<{ id: string; init_point: string }>;
   getPayment(id: string): Promise<any>;

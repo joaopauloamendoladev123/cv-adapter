@@ -3,6 +3,7 @@ import { cloud } from "../core/cloud/api";
 import { currentSession } from "../core/cloud/auth";
 import { findByJob, jobKey } from "../core/history";
 import { store } from "../core/storage/store";
+import { previewText } from "../core/preview-text";
 import type { AdaptationResult, HistoryEntry, JobPosting } from "../core/types";
 import { APP_VERSION } from "../version";
 
@@ -134,16 +135,28 @@ function setBusy(busy: boolean, label: string) {
 
 $("adapt").addEventListener("click", async () => {
   $("error").textContent = "";
+  $("preview").hidden = true;
   setBusy(true, "Adaptando seu CV…");
   const r: any = await api.runtime.sendMessage({ type: "adapt", job });
   setBusy(false, "Adaptar novamente");
   if (!r?.ok) {
     if (r?.code === "no_credits") {
-      $("error").textContent = "Seus créditos acabaram. ";
-      const a = document.createElement("a");
-      a.href = "#"; a.textContent = "Comprar mais adaptações";
-      a.addEventListener("click", (e) => { e.preventDefault(); api.runtime.openOptionsPage(); });
-      $("error").append(a);
+      $("adaptLabel").textContent = "Adaptar meu CV para esta vaga";
+      const buy = (e: Event) => { e.preventDefault(); api.tabs.create({ url: api.runtime.getURL("options/options.html#packs") }); };
+      if (r.preview) {
+        const t = previewText(r.preview);
+        $("pvHead").textContent = t.headline;
+        $("pvDetail").textContent = t.detail;
+        $("pvTerms").replaceChildren(...t.terms.map((m) => Object.assign(document.createElement("span"), { className: "chip", textContent: m })));
+        $("preview").hidden = false;
+        $("pvBuy").onclick = buy;
+      } else {
+        $("error").textContent = "Seus créditos acabaram. ";
+        const a = document.createElement("a");
+        a.href = "#"; a.textContent = "Comprar mais adaptações";
+        a.addEventListener("click", buy);
+        $("error").append(a);
+      }
     } else $("error").textContent = r?.error ?? "Erro desconhecido";
     return;
   }

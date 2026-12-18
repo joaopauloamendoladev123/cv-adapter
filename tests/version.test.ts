@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-// @ts-expect-error tipos do Node não estão instalados (o projeto é de navegador)
+// @ts-ignore tipos do Node não estão instalados (o projeto é de navegador)
 import { readFileSync } from "node:fs";
 import { APP_VERSION } from "../src/version";
 

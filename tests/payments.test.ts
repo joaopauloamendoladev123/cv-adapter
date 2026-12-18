@@ -29,6 +29,10 @@ function deps(payment: any) {
     deleteData: async () => {},
     adaptLlm: () => ({ llm: new MockProvider(), usage: () => ({ model: "mock" }) }),
     importLlm: () => new MockProvider(),
+    registerUsage: async (_u, kind, lim) => { const n = ((state as any)[`use_${kind}`] ?? 0); if (n >= lim) throw new Error("usage_limit"); (state as any)[`use_${kind}`] = n + 1; return lim - n - 1; },
+    hasPurchased: async () => state.paid.size > 0,
+    updateHistoryResult: async () => false,
+    adminStats: async (days) => ({ days, users: { total: 1, new: 1 }, sales: { count: state.paid.size, credits: 0, revenue: 0 }, adaptations: { ok: 0, failed: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 }, perDay: [], recentErrors: [] }),
     addPurchaseCredits: async (_u, c, ref) => { if (!state.paid.has(ref)) { state.paid.add(ref); state.balance += c; } return state.balance; },
     payments: {
       createPreference: async (b) => { state.prefs.push(b); return { id: "pref1", init_point: "https://mp.test/checkout/pref1" }; },

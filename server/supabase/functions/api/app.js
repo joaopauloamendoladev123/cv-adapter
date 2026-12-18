@@ -1567,22 +1567,122 @@ function chooseFormat(job) {
 
 // src/core/translate/detect.ts
 var MARKERS = {
-  pt: [" que ", " para ", " com ", " voce ", " experiencia ", " vaga ", " nao "],
-  en: [" the ", " and ", " with ", " you ", " experience ", " will ", " our "],
-  es: [" que ", " para ", " con ", " usted ", " experiencia ", " empresa ", " los "],
-  de: [" und ", " mit ", " sie ", " erfahrung ", " wir ", " die ", " der "],
-  fr: [" et ", " avec ", " vous ", " experience ", " nous ", " les ", " des "],
-  it: [" e ", " con ", " esperienza ", " siamo ", " gli ", " della ", " per "]
+  pt: [
+    "voce",
+    "voces",
+    "nao",
+    "sao",
+    "tambem",
+    "experiencia",
+    "vaga",
+    "vagas",
+    "conhecimento",
+    "conhecimentos",
+    "desenvolvimento",
+    "atividades",
+    "requisitos",
+    "beneficios",
+    "empresa",
+    "trabalho",
+    "nosso",
+    "nossa",
+    "nossos",
+    "seu",
+    "sua",
+    "pelo",
+    "pela",
+    "uma",
+    "um",
+    "em",
+    "do",
+    "da",
+    "dos",
+    "das",
+    "no",
+    "na",
+    "nos",
+    "nas",
+    "ao",
+    "aos",
+    "ou",
+    "com",
+    "mais",
+    "como"
+  ],
+  en: ["the", "and", "with", "you", "your", "experience", "will", "our", "we", "are", "of", "to", "for", "is", "skills", "team"],
+  es: [
+    "usted",
+    "experiencia",
+    "los",
+    "las",
+    "del",
+    "con",
+    "una",
+    "para",
+    "nuestro",
+    "nuestra",
+    "trabajo",
+    "conocimientos",
+    "requisitos",
+    "y",
+    "el",
+    "es",
+    "muy",
+    "tambien",
+    "desarrollo",
+    "empresa"
+  ],
+  de: ["und", "mit", "sie", "erfahrung", "wir", "die", "der", "das", "ist", "fur", "ein", "eine", "kenntnisse", "bei", "auf"],
+  fr: ["et", "avec", "vous", "nous", "les", "des", "est", "pour", "une", "dans", "sur", "connaissances", "poste", "au", "aux"],
+  it: [
+    "esperienza",
+    "siamo",
+    "gli",
+    "della",
+    "delle",
+    "degli",
+    "il",
+    "sono",
+    "conoscenza",
+    "nostro",
+    "nostra",
+    "lavoro",
+    "anche",
+    "requisiti",
+    "di",
+    "che",
+    "nel",
+    "nella",
+    "alla"
+  ]
 };
-function detectLanguage(text) {
-  const norm = ` ${text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ")} `;
-  let best = "en";
-  let bestScore = 0;
-  for (const [lang, words] of Object.entries(MARKERS)) {
-    const score = words.reduce((n, w) => n + norm.split(w).length - 1, 0);
-    if (score > bestScore) [best, bestScore] = [lang, score];
+var ORTHO = {
+  pt: /ção|ções|ã|õ|ê|nh(?=[aeiou])|lh(?=[aeiou])/g,
+  es: /ñ|ción\b|ciones\b|¿|¡/g,
+  de: /ß|ä|ö|ü/g,
+  fr: /è|ç(?!ão|ões)|œ|à\b|\bl'|\bd'/g,
+  it: /\bè\b|zione\b|zioni\b|\bun'/g
+};
+var WORD_SETS = Object.fromEntries(Object.entries(MARKERS).map(([l, w]) => [l, new Set(w)]));
+function languageScores(text) {
+  const lower = text.toLowerCase();
+  const words = lower.normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z]+/g) ?? [];
+  const scores = {};
+  for (const lang of Object.keys(MARKERS)) {
+    let n = 0;
+    for (const w of words) if (WORD_SETS[lang].has(w)) n++;
+    n += 2 * (lower.match(ORTHO[lang] ?? /$^/g)?.length ?? 0);
+    scores[lang] = n;
   }
-  return best;
+  return scores;
+}
+function detectLanguage(text, fallback = "en") {
+  const s = languageScores(text);
+  const ranked = Object.entries(s).sort((a, b) => b[1] - a[1]);
+  const [best, top] = ranked[0];
+  const second = ranked[1][1];
+  const clear = top >= 3 && top >= second * 1.3;
+  return clear ? best : fallback;
 }
 
 // src/core/adapt.ts
@@ -1616,10 +1716,21 @@ PARTE 2 \u2014 Reescreva o CV para maximizar a ader\xEAncia a esses termos:
    Nas notes, diga quais requisitos obrigat\xF3rios o candidato n\xE3o comprova, para ele decidir se tem e quer acrescentar.
    Escreva as notes SEMPRE em portugu\xEAs do Brasil (s\xE3o para o candidato, n\xE3o para o recrutador), mesmo que o CV esteja em outro idioma.
    N\xE3o comente nas notes palavras de cultura, benef\xEDcios ou dom\xEDnio da empresa.`;
+var PT_PLACE = /\b(brasil|brazil|portugal|s[aã]o paulo|rio de janeiro|belo horizonte|curitiba|porto alegre|recife|salvador|fortaleza|bras[ií]lia|campinas|florian[oó]polis|lisboa|porto)\b|remoto|h[ií]brido|presencial/i;
+function pickTargetLanguage(cv, job) {
+  const fallback = cv.language || "pt";
+  const detected = detectLanguage(`${job.title}
+${job.description}`, fallback);
+  if (detected !== "pt" && PT_PLACE.test(job.location ?? "")) {
+    const strong = detectLanguage(job.description, "pt");
+    return strong === detected ? detected : "pt";
+  }
+  return detected;
+}
 var fallbackKeywords = (job) => extractKeywords(`${job.title}
 ${job.description}`, 20).map((term) => ({ term }));
 async function adaptCv(cv, job, llm) {
-  const targetLanguage = job.language ?? detectLanguage(job.description);
+  const targetLanguage = pickTargetLanguage(cv, job);
   const format = chooseFormat(job);
   const raw = await llm.complete({
     system: SYSTEM_PROMPT,
@@ -1668,6 +1779,55 @@ function extractJson(text) {
     else if (c === "}" && --depth === 0) return body.slice(start, i + 1);
   }
   throw new Error("A resposta do modelo n\xE3o cont\xE9m JSON completo.");
+}
+
+// src/core/analyze.ts
+var KEYWORDS_PROMPT = `Voc\xEA \xE9 especialista em sistemas ATS (Gupy, Workday, Greenhouse, Lever).
+Olhe s\xF3 a VAGA e liste de 10 a 25 termos que um filtro ATS usaria para ranquear candidatos: linguagens, frameworks, ferramentas,
+plataformas, bancos de dados, metodologias, certifica\xE7\xF5es, forma\xE7\xE3o exigida, t\xEDtulo do cargo e senioridade, dom\xEDnio de neg\xF3cio e
+compet\xEAncias comportamentais pedidas explicitamente. Ignore palavras gen\xE9ricas, nome da empresa, benef\xEDcios e textos institucionais.
+Escreva cada termo como aparece na vaga. required=true para requisito obrigat\xF3rio. Em aliases, varia\xE7\xF5es aceitas (siglas, grafias).
+kind: "hard", "tool", "cert", "domain", "title" ou "soft".
+Responda apenas com JSON: {"keywords": [{"term": "...", "aliases": ["..."], "required": true, "kind": "hard"}]}`;
+async function previewJob(cv, job, llm) {
+  const raw = await llm.complete({
+    system: KEYWORDS_PROMPT,
+    user: JSON.stringify({ task: "keywords", job: { title: job.title, company: job.company, location: job.location, description: job.description } }),
+    maxTokens: 1500
+  });
+  const keywords = sanitizeKeywords(JSON.parse(extractJson(raw)).keywords) ?? [];
+  if (!keywords.length) throw new Error("N\xE3o consegui ler os requisitos da vaga.");
+  const before = scoreWeighted(cv, keywords);
+  const missingRequired = keywords.filter((k) => k.required && before.missing.includes(k.term)).map((k) => k.term);
+  return { before, total: keywords.length, missingRequired };
+}
+
+// src/core/letter.ts
+var LETTER_PROMPT = `Voc\xEA escreve cartas de apresenta\xE7\xE3o curtas e respostas a perguntas de candidatura.
+Regras:
+1. Use SOMENTE fatos do CV (empresas, cargos, tecnologias, n\xFAmeros). NUNCA invente experi\xEAncia, n\xFAmeros ou certifica\xE7\xF5es.
+2. Escreva no idioma indicado em "language" (pt = portugu\xEAs do Brasil, salvo se a vaga for em Portugal).
+3. Carta: 3 par\xE1grafos curtos (m\xE1x. 230 palavras), tom profissional e direto, sem clich\xEAs ("sou apaixonado", "venho por meio desta").
+   Par\xE1grafo 1: cargo e por que a vaga combina. Par\xE1grafo 2: 2 ou 3 resultados/experi\xEAncias do CV ligados aos requisitos.
+   Par\xE1grafo 3: fechamento com disponibilidade. Sem cabe\xE7alho de endere\xE7o e sem data. Termine com o nome do candidato.
+4. Perguntas (se houver): uma resposta por pergunta, 40 a 120 palavras, em primeira pessoa, apoiada no CV.
+   Se o CV n\xE3o sustentar a resposta, diga com honestidade o que o candidato tem de mais pr\xF3ximo.
+5. Responda apenas com JSON: {"letter": "...", "answers": [{"question": "...", "answer": "..."}]}`;
+var LETTER_LIMITS = { questionsChars: 4e3, maxQuestions: 10 };
+function splitQuestions(text) {
+  return text.slice(0, LETTER_LIMITS.questionsChars).split(/\n+/).map((q) => q.trim()).filter((q) => q.length >= 8).slice(0, LETTER_LIMITS.maxQuestions);
+}
+async function writeLetter(cv, job, questions, llm) {
+  const raw = await llm.complete({
+    system: LETTER_PROMPT,
+    user: JSON.stringify({ task: "letter", language: cv.language, job, cv, questions }),
+    maxTokens: 2500
+  });
+  const data = JSON.parse(extractJson(raw));
+  const letter = String(data?.letter ?? "").trim();
+  if (!letter) throw new Error("A IA n\xE3o devolveu a carta.");
+  const answers = Array.isArray(data?.answers) ? data.answers.map((a) => ({ question: String(a?.question ?? ""), answer: String(a?.answer ?? "").trim() })).filter((a) => a.answer) : [];
+  return { letter, answers };
 }
 
 // src/core/import/structure.ts
@@ -1724,10 +1884,10 @@ async function structureCv(text, llm) {
 var jobRef = (j) => ({ source: j.source, url: j.url, title: j.title, company: j.company, location: j.location });
 
 // src/core/site.ts
-var SITE_URL = "https://joaopauloamendoladev123.github.io/cv-adapter-site";
+var SITE_URL = "https://joaopauloamendoladev123.github.io/cv-adapter/site";
 
 // src/version.ts
-var APP_VERSION = "0.12.2";
+var APP_VERSION = "0.15.0";
 
 // src/core/packs.ts
 var PACKS = [
@@ -1806,7 +1966,27 @@ function mercadoPagoClient(accessToken, fetchFn = fetch) {
 }
 
 // src/server/handler.ts
-var LIMITS = { cvBytes: 6e4, jobChars: 2e4, importChars: 4e4, importsPerDay: 10, historyItems: 100 };
+var MODEL_PRICES = {
+  "claude-sonnet-5-5": { in: 2, out: 10 },
+  "claude-haiku-5-5": { in: 0.1, out: 0.5 },
+  "claude-opus-5-5": { in: 4, out: 20 }
+};
+function finishStats(raw, model) {
+  const byCredits = raw?.sales?.byCredits ?? {};
+  const revenue = Object.entries(byCredits).reduce((sum, [credits, n]) => sum + (PACKS.find((p) => p.credits === Number(credits))?.price ?? 0) * Number(n), 0);
+  const price = MODEL_PRICES[model] ?? MODEL_PRICES["claude-sonnet-5-5"];
+  const a = raw?.adaptations ?? {};
+  const costUsd = ((a.inputTokens ?? 0) * price.in + (a.outputTokens ?? 0) * price.out) / 1e6;
+  return {
+    days: raw?.days ?? 0,
+    users: raw?.users ?? { total: 0, new: 0 },
+    sales: { count: raw?.sales?.count ?? 0, credits: raw?.sales?.credits ?? 0, revenue: Math.round(revenue * 100) / 100 },
+    adaptations: { ok: a.ok ?? 0, failed: a.failed ?? 0, inputTokens: a.inputTokens ?? 0, outputTokens: a.outputTokens ?? 0, costUsd: Math.round(costUsd * 100) / 100 },
+    perDay: raw?.perDay ?? [],
+    recentErrors: raw?.recentErrors ?? []
+  };
+}
+var LIMITS = { cvBytes: 6e4, jobChars: 2e4, importChars: 4e4, importsPerDay: 10, historyItems: 100, previewsPerDay: 20, lettersPerDay: 15, editedHtmlChars: 15e4 };
 var CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, apikey",
@@ -1833,6 +2013,11 @@ async function route(req, deps) {
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) return json(401, { error: "unauthorized", message: "Fa\xE7a login para continuar." });
   if (route2 === "credits" && req.method === "GET") return json(200, { ...credit(await deps.getBalance(userId)), serverVersion: APP_VERSION });
+  if (route2 === "admin-stats" && req.method === "GET") {
+    if (await deps.getBalance(userId) >= 0) return json(403, { error: "forbidden", message: "S\xF3 para administradores." });
+    const days = Math.min(Math.max(Number(new URL(req.url).searchParams.get("days")) || 30, 1), 365);
+    return json(200, await deps.adminStats(days));
+  }
   if (route2 === "cv" && req.method === "GET") return json(200, { cv: await deps.getCv(userId) });
   if (route2 === "history" && req.method === "GET") {
     const id = new URL(req.url).searchParams.get("id");
@@ -1889,6 +2074,55 @@ async function route(req, deps) {
     }
     try {
       return json(200, { cv: await structureCv(text, deps.importLlm()) });
+    } catch (e) {
+      return json(502, { error: "llm_failed", message: e.message });
+    }
+  }
+  if (route2 === "preview") {
+    const cv = body?.cv;
+    const job = body?.job;
+    if (!cv?.basics || !job?.description) return json(400, { error: "bad_request", message: "Envie cv e job." });
+    if (JSON.stringify(cv).length > LIMITS.cvBytes || job.description.length > LIMITS.jobChars) return json(413, { error: "too_large", message: "CV ou vaga grandes demais." });
+    try {
+      await deps.registerUsage(userId, "preview", LIMITS.previewsPerDay);
+    } catch (e) {
+      if (e.message?.includes("usage_limit")) return json(429, { error: "usage_limit", message: "Limite di\xE1rio de pr\xE9vias atingido." });
+      throw e;
+    }
+    try {
+      return json(200, { preview: await previewJob(cv, job, deps.importLlm()) });
+    } catch (e) {
+      return json(502, { error: "llm_failed", message: e.message });
+    }
+  }
+  if (route2 === "history-update") {
+    const id = String(body?.id ?? "");
+    const html = body?.editedHtml;
+    if (!id || html !== null && typeof html !== "string" || (html?.length ?? 0) > LIMITS.editedHtmlChars) return json(400, { error: "bad_request", message: "Envie id e editedHtml (at\xE9 150 mil caracteres)." });
+    const ok = await deps.updateHistoryResult(userId, id, { editedHtml: html ?? void 0 });
+    return ok ? json(200, { ok: true }) : json(404, { error: "not_found" });
+  }
+  if (route2 === "letter") {
+    const id = String(body?.id ?? "");
+    const unlimited = await deps.getBalance(userId) < 0;
+    if (!unlimited && !await deps.hasPurchased(userId))
+      return json(402, { error: "letter_locked", message: "A carta de apresenta\xE7\xE3o vem junto com os pacotes de adapta\xE7\xF5es. Compre um pacote para liberar." });
+    const entry = await deps.getHistory(userId, id);
+    if (!entry?.result) return json(404, { error: "not_found", message: "CV adaptado n\xE3o encontrado." });
+    try {
+      await deps.registerUsage(userId, "letter", LIMITS.lettersPerDay);
+    } catch (e) {
+      if (e.message?.includes("usage_limit")) return json(429, { error: "usage_limit", message: "Limite di\xE1rio de cartas atingido." });
+      throw e;
+    }
+    const questions = splitQuestions(String(body?.questions ?? ""));
+    const r = entry.result;
+    const job = { ...entry.job, requirements: [...r.after.matched, ...r.after.missing] };
+    try {
+      const out = await writeLetter(r.cv, job, questions, deps.adaptLlm().llm);
+      const letter = { ...out, at: (/* @__PURE__ */ new Date()).toISOString() };
+      await deps.updateHistoryResult(userId, id, { letter });
+      return json(200, { letter });
     } catch (e) {
       return json(502, { error: "llm_failed", message: e.message });
     }
@@ -32882,6 +33116,7 @@ export {
   APP_VERSION,
   AnthropicProvider,
   LIMITS,
+  finishStats,
   handle,
   mercadoPagoClient
 };

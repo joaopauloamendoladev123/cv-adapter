@@ -9,6 +9,13 @@ export class MockProvider implements LlmProvider {
   async complete(req: LlmRequest): Promise<string> {
     const payload = JSON.parse(req.user);
     if (payload.task === "structureCv") return JSON.stringify(heuristicCv(payload.text));
+    if (payload.task === "keywords")
+      return JSON.stringify({ keywords: extractKeywords(`${payload.job?.title ?? ""}\n${payload.job?.description ?? ""}`, 15).map((term, i) => ({ term, required: i < 5 })) });
+    if (payload.task === "letter")
+      return JSON.stringify({
+        letter: `Prezados, tenho interesse na vaga de ${payload.job?.title ?? "—"}. (Carta gerada pelo provedor mock.)\n\n${payload.cv?.basics?.name ?? ""}`,
+        answers: (payload.questions ?? []).map((q: string) => ({ question: q, answer: "Resposta de exemplo (mock)." })),
+      });
     const cv = structuredClone(payload.cv);
     const keywords = extractKeywords(`${payload.job?.title ?? ""}\n${payload.job?.description ?? ""}`, 15);
     cv.skills.push({ name: "Competências relacionadas à vaga (mock)", keywords: keywords.slice(0, 10) });
