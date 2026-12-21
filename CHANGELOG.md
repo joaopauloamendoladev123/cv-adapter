@@ -3,6 +3,9 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.17.3 — 20/12/2026
+- **Site (sem mudança na extensão):** tag do Google (`GTM-WF4XJFWF`, conta do Google Ads) instalada nas páginas inicial, Gupy, Europass e `instalar.html`. A conversão "Cliques de saída" conta cada visita ao `instalar.html`, que agora espera 1,5 s antes de abrir a Chrome Web Store para a tag registrar.
+
 ## 0.17.2 — 20/12/2026
 - **Site (sem mudança na extensão):** o quadro "Antes XX / Depois YY" das páginas agora mostra uma nota real: **65 → 82** numa vaga de Engenheiro Back-End Java Sênior no LinkedIn (18 de 23 termos, antes 14).
 - Site também publicado em https://cvadapter.github.io (repositório da organização `cvadapter`, mesmo conteúdo na raiz).
