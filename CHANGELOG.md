@@ -3,6 +3,10 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.17.2 — 20/12/2026
+- **Site (sem mudança na extensão):** o quadro "Antes XX / Depois YY" das páginas agora mostra uma nota real: **65 → 82** numa vaga de Engenheiro Back-End Java Sênior no LinkedIn (18 de 23 termos, antes 14).
+- Site também publicado em https://cvadapter.github.io (repositório da organização `cvadapter`, mesmo conteúdo na raiz).
+
 ## 0.17.1 — 20/12/2026
 - **Site (sem mudança na extensão):** nova página inicial com SEO e duas páginas de destino para anúncios e busca: `curriculo-gupy-ats.html` (passar no ATS da Gupy) e `curriculo-europass.html`. Cada uma tem descrição para o Google, Open Graph, dados estruturados (preços e perguntas frequentes) e FAQ.
 - **`site/instalar.html`:** página intermediária dos botões "Instalar grátis". Registra a conversão do Google Ads e abre a Chrome Web Store com UTM da página de origem (home, gupy, europass).
