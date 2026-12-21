@@ -3,6 +3,13 @@
 A versão aparece no popup e nas opções da extensão (ao lado do nome) e é devolvida pelo servidor.
 Se as duas forem diferentes, a extensão mostra um aviso: rode `npm run deploy` e recarregue a extensão.
 
+## 0.17.1 — 20/12/2026
+- **Site (sem mudança na extensão):** nova página inicial com SEO e duas páginas de destino para anúncios e busca: `curriculo-gupy-ats.html` (passar no ATS da Gupy) e `curriculo-europass.html`. Cada uma tem descrição para o Google, Open Graph, dados estruturados (preços e perguntas frequentes) e FAQ.
+- **`site/instalar.html`:** página intermediária dos botões "Instalar grátis". Registra a conversão do Google Ads e abre a Chrome Web Store com UTM da página de origem (home, gupy, europass).
+- **Tag do Google Ads** pronta em todas as páginas: troque `AW-XXXXXXXXX` pelo ID da conta. Enquanto não trocar, a tag não carrega.
+- `site/sitemap.xml` e `site/robots.txt` para o Search Console.
+- Antes de anunciar: trocar os placeholders XX/YY do quadro antes/depois por uma nota real.
+
 ## 0.17.0 — 18/12/2026
 - **Análise ATS grátis e ilimitada:** assim que a vaga é lida, o popup mostra a nota do CV atual (0 a 100), os requisitos obrigatórios que faltam, os outros termos ausentes e os que já estão no CV. Roda no próprio navegador, sem IA e sem gastar crédito. Só a reescrita usa crédito.
 - Dicionário local com cerca de 400 termos (tecnologia, dados, finanças, RH, vendas, marketing, logística, certificações, cargos e competências) em português, inglês e espanhol. Separa requisito de diferencial pela seção da vaga e ignora benefícios ("plano de saúde" não vira requisito).
